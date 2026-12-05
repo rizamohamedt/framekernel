@@ -37,6 +37,12 @@ impl Workspace {
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             CREATE INDEX IF NOT EXISTS inference_runs_by_dataset ON inference_runs(dataset_id,id);
+            CREATE TABLE IF NOT EXISTS annotations (
+                id INTEGER PRIMARY KEY, inference_run_id INTEGER NOT NULL REFERENCES inference_runs(id) ON DELETE CASCADE,
+                label TEXT NOT NULL, score REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL,
+                x2 REAL NOT NULL, y2 REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS annotations_by_label ON annotations(label,score);
             CREATE TABLE IF NOT EXISTS artifacts (
                 id INTEGER PRIMARY KEY, video_hash TEXT NOT NULL REFERENCES videos(hash),
                 timestamp REAL NOT NULL, kind TEXT NOT NULL, filename TEXT NOT NULL UNIQUE,

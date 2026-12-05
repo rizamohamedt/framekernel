@@ -1,3 +1,4 @@
+pub mod annotations;
 pub mod artifacts;
 pub mod dataset;
 pub mod error;

@@ -66,10 +66,17 @@ impl Workspace {
             return Err(Error::Invalid("unsupported worker protocol version".into()));
         }
         let data = serde_json::to_string(&response.detections)?;
-        self.db.execute("INSERT INTO inference_runs(dataset_id,video_hash,timestamp,model,torch_version,detections_json,artifact_id) VALUES ((SELECT id FROM datasets WHERE name=?1),?2,?3,?4,?5,?6,?7)",
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute("INSERT INTO inference_runs(dataset_id,video_hash,timestamp,model,torch_version,detections_json,artifact_id) VALUES ((SELECT id FROM datasets WHERE name=?1),?2,?3,?4,?5,?6,?7)",
             params![dataset, hash, timestamp, response.model, response.torch_version, data, artifact.id])?;
+        let id = tx.last_insert_rowid();
+        for detection in &response.detections {
+            tx.execute("INSERT INTO annotations(inference_run_id,label,score,x1,y1,x2,y2) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                params![id,detection.label,detection.score,detection.r#box[0],detection.r#box[1],detection.r#box[2],detection.r#box[3]])?;
+        }
+        tx.commit()?;
         Ok(InferenceRun {
-            id: self.db.last_insert_rowid(),
+            id,
             artifact_id: Some(artifact.id),
             dataset: dataset.into(),
             video_hash: hash.into(),
