@@ -51,13 +51,17 @@ uv sync --directory workers/python --locked
 framekernel --workspace my-workspace infer robotics HASH --at 1.5 --threshold 0.3 --python workers/python/.venv/bin/python
 framekernel --workspace my-workspace inference list robotics
 framekernel --workspace my-workspace inference get 1
+framekernel --workspace my-workspace annotation find robotics dog --min-score 0.3
+framekernel --workspace my-workspace annotation export robotics --output annotations.jsonl
+framekernel --workspace my-workspace artifact list
+framekernel --workspace my-workspace artifact get 1
 ```
 
 Run `examples/detection-demo.sh` to download a [TorchVision dog image](https://github.com/pytorch/vision/blob/main/gallery/assets/dog1.jpg), create a short video, detect the dog through the CLI and MCP, and verify that the result persists. The image and model weights are used only during the demo and are not redistributed in this repository. TorchVision code is [BSD-3-Clause licensed](https://github.com/pytorch/vision/blob/main/LICENSE).
 
 ## MCP
 
-`framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame extraction, inference run listing, and single-frame object detection. Pass `--python PATH` to enable detection. Frame extraction through MCP writes only into the workspace artifact directory.
+`framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame and segment artifacts, annotation search, inference run listing, and single-frame object detection. Pass `--python PATH` to enable detection. Frame and segment tools write only into the workspace artifact directory.
 
 After building, register it using absolute paths:
 
@@ -66,21 +70,21 @@ codex mcp add framekernel -- /absolute/path/to/framekernel --workspace /absolute
 claude mcp add -s local framekernel -- /absolute/path/to/framekernel --workspace /absolute/path/to/workspace mcp serve --python /absolute/path/to/workers/python/.venv/bin/python
 ```
 
-The workspace must already be initialized. `python3 examples/mcp-smoke.py` exercises stdio negotiation, tool discovery, dataset querying, and frame extraction. `examples/detection-demo.sh` also invokes detection and retrieval through MCP.
+The workspace must already be initialized. `python3 examples/mcp-smoke.py` exercises stdio negotiation, tool discovery, dataset querying, frame extraction, and clipping. `examples/detection-demo.sh` also invokes detection and retrieval through MCP.
 
 ## Architecture
 
-`framekernel-core` owns workspace state, SQLite metadata, content addressed video storage, and FFmpeg subprocess integration. `framekernel` is a thin CLI over the same library. Imports hash files in 64 KiB chunks and copy them into `.framekernel/objects`. The SQLite database tracks datasets, video metadata, membership, and a version counter incremented for each new video. Reimporting the same bytes into a dataset does not create another record.
+`framekernel-core` owns workspace state, SQLite metadata, content addressed video storage, frame and segment artifacts, structured annotations, and FFmpeg subprocess integration. `framekernel` is a thin CLI over the same library. Imports hash files in 64 KiB chunks and copy them into `.framekernel/objects`. The SQLite database tracks datasets, video metadata, membership, and a version counter incremented for each new video. Reimporting the same bytes into a dataset does not create another record.
 
 Each video operation passes arguments directly to FFmpeg or ffprobe, without a shell. Frame extraction decodes to a JPEG at the requested timestamp; clipping re-encodes the selected interval. FFmpeg's input format and codec support determine which files can be processed.
 
 ## Current limits
 
 - Local files only. S3, Hugging Face, Parquet, SQL query tooling, and multi-camera metadata are pending.
-- Import is sequential and rejects malformed videos individually. It does not yet have cancellation, quotas, or a timeout for FFmpeg.
+- Import is sequential and rejects malformed videos individually. FFmpeg and ffprobe calls have a 60 second wall time limit; inference worker calls have a 180 second limit. There is no cancellation or memory quota.
 - Dataset JSON queries are limited to 1,000 records per call. JSONL export streams all records.
-- Stored bytes can be verified with `dataset verify`. The import path does not yet handle concurrent writers for the same content hash.
-- Inference is single-frame and synchronous. Model load happens for each call. Batch inference and durable jobs are pending.
+- Stored bytes can be verified with `dataset verify`. Imports use an atomic content addressed write and reject an existing object whose bytes fail its hash check. The runtime does not yet coordinate concurrent dataset writers.
+- Inference is single-frame and synchronous. Model load happens for each call. The fixed Python worker runs on the host. Batch inference, durable jobs, and isolated execution are pending.
 - MCP is stdio only; no remote server or authentication is provided.
 
 ## Security
