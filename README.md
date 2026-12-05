@@ -63,6 +63,8 @@ Run `examples/detection-demo.sh` to download a [TorchVision dog image](https://g
 
 `framekernel batch run animals --interval 1 --python workers/python/.venv/bin/python` samples each video in a snapshot of the dataset at one-second intervals. It writes the batch ID to stderr. Use `framekernel batch status ID` for progress and `framekernel batch results ID --limit 20` for detections. Pass the last result’s run number as `--after` for the next page.
 
+Run `batch estimate DATASET --interval 1` to count samples before inference. Add `--price-per-sample RATE` to estimate cost at a supplied unit price.
+
 The MCP tool `analyze_batch` returns an ID immediately. Use `batch_status` and `batch_results` while the server runs. Each video starts a new set of track IDs. The tracker matches detections of the same class by box overlap between consecutive samples. A missed detection ends a track. Fast motion, crossings, and long sampling intervals can change an object's ID. Timestamps are requested sample times. Closing the worker can leave a batch marked running.
 
 Run `examples/test-batch.sh` to check two videos with the real detector.

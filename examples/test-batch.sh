@@ -14,6 +14,7 @@ done
 fk init
 fk dataset create animals
 fk dataset import animals "$tmp/videos"
+fk batch estimate animals --interval 1 --price-per-sample 0.25 > "$tmp/estimate"
 fk batch run animals --python workers/python/.venv/bin/python --interval 1 > "$tmp/status"
 fk batch results 1 > "$tmp/tracks"
 python3 - "$tmp" <<'PY'
@@ -22,6 +23,8 @@ import json, sys
 root = Path(sys.argv[1])
 status = json.loads((root/'status').read_text())
 assert (status['state'],status['videos'],status['frames']) == ('complete',2,4), status
+estimate = json.loads((root/'estimate').read_text())
+assert estimate['samples'] == status['frames'] and estimate['estimated_cost'] == 1
 rows = json.loads((root/'tracks').read_text())
 assert len({row['hash'] for row in rows}) == 2
 for video in {row['hash'] for row in rows}:

@@ -134,6 +134,14 @@ enum ExperimentCommand {
 }
 #[derive(Subcommand)]
 enum BatchCommand {
+    /// Count planned samples and optionally price them at a supplied unit rate.
+    Estimate {
+        dataset: String,
+        #[arg(long, default_value_t = 1.)]
+        interval: f64,
+        #[arg(long)]
+        price_per_sample: Option<f64>,
+    },
     Run {
         dataset: String,
         #[arg(long, default_value_t = 1.0)]
@@ -587,6 +595,11 @@ fn execute(cli: Cli) -> Result<()> {
                     ws.execute_batch(id, &python)?;
                     print_json(ws.batch_status(id)?)?;
                 }
+                BatchCommand::Estimate {
+                    dataset,
+                    interval,
+                    price_per_sample,
+                } => print_json(ws.estimate_batch(&dataset, interval, price_per_sample)?)?,
                 BatchCommand::Status { id } => print_json(ws.batch_status(id)?)?,
                 BatchCommand::Results { id, after, limit } => {
                     print_json(ws.batch_results(id, after, limit)?)?

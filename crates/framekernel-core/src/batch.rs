@@ -4,6 +4,42 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 impl Workspace {
+    pub fn estimate_batch(
+        &self,
+        dataset: &str,
+        interval: f64,
+        price_per_sample: Option<f64>,
+    ) -> Result<Value> {
+        if !(0.001..=86400.).contains(&interval)
+            || price_per_sample.is_some_and(|p| !p.is_finite() || p < 0.)
+        {
+            return Err(Error::Invalid(
+                "invalid interval or price per sample".into(),
+            ));
+        }
+        self.dataset(dataset)?;
+        let mut stmt = self.db.prepare("SELECT v.duration FROM videos v JOIN dataset_videos m ON v.hash=m.video_hash JOIN datasets d ON d.id=m.dataset_id WHERE d.name=?")?;
+        let mut videos = 0u64;
+        let mut samples = 0u64;
+        for duration in stmt.query_map([dataset], |r| r.get::<_, f64>(0))? {
+            let duration = duration?;
+            let mut count = (duration / interval).ceil() as u64;
+            if count > 0 && (count - 1) as f64 * interval >= duration {
+                count -= 1;
+            }
+            if (count as f64 * interval) < duration {
+                count = count.saturating_add(1);
+            }
+            samples = samples
+                .checked_add(count)
+                .ok_or_else(|| Error::Invalid("sample count overflow".into()))?;
+            videos += 1;
+        }
+        Ok(
+            json!({"videos":videos,"samples":samples,"interval":interval,"price_per_sample":price_per_sample,"estimated_cost":price_per_sample.map(|p|p*samples as f64)}),
+        )
+    }
+
     pub fn queue_batch(&self, dataset: &str, interval: f64, threshold: f64) -> Result<i64> {
         if !(0.001..=86400.).contains(&interval) || !(0.0..=1.).contains(&threshold) {
             return Err(Error::Invalid(
