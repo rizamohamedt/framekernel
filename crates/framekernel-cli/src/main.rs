@@ -163,6 +163,13 @@ enum AnnotationCommand {
 
 #[derive(Subcommand)]
 enum DatasetCommand {
+    /// Export a portable tar archive with media, records and an offline review page.
+    Snapshot {
+        name: String,
+        output: PathBuf,
+        #[arg(long)]
+        tag: Option<String>,
+    },
     /// Copy supported media from an operator-configured rclone remote (1 GiB transfer limit).
     ImportRemote {
         name: String,
@@ -349,6 +356,9 @@ fn execute(cli: Cli) -> Result<()> {
                     revision,
                     path,
                 } => print_json(ws.import_hub_video(&name, &repo, &revision, &path)?)?,
+                DatasetCommand::Snapshot { name, output, tag } => {
+                    print_json(ws.export_snapshot(&name, tag.as_deref(), &output)?)?
+                }
                 DatasetCommand::List => print_json(ws.list_datasets()?)?,
                 DatasetCommand::Inspect { name } => print_json(ws.dataset(&name)?)?,
                 DatasetCommand::Import { name, source } => print_json(ws.import(&name, &source)?)?,

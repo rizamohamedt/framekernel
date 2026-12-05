@@ -12,5 +12,6 @@ pub mod batch;
 pub mod curation;
 mod masks;
 mod query;
+mod snapshot;
 pub mod sources;
 mod tracking;
