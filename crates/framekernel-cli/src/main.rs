@@ -22,6 +22,20 @@ enum Command {
         #[command(subcommand)]
         command: VideoCommand,
     },
+    Infer {
+        dataset: String,
+        hash: String,
+        #[arg(long)]
+        at: f64,
+        #[arg(long, default_value_t = 0.5)]
+        threshold: f64,
+        #[arg(long)]
+        python: PathBuf,
+    },
+    Inference {
+        #[command(subcommand)]
+        command: InferenceCommand,
+    },
     Doctor,
 }
 
@@ -68,6 +82,18 @@ enum DatasetCommand {
         end: f64,
         #[arg(long)]
         output: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum InferenceCommand {
+    List {
+        dataset: String,
+        #[arg(long, default_value_t = 100)]
+        limit: u32,
+    },
+    Get {
+        id: i64,
     },
 }
 
@@ -165,6 +191,25 @@ fn execute(cli: Cli) -> Result<()> {
                 println!("{}", output.display());
             }
         },
+        Command::Infer {
+            dataset,
+            hash,
+            at,
+            threshold,
+            python,
+        } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            print_json(ws.infer(&dataset, &hash, at, threshold, &python)?)?;
+        }
+        Command::Inference { command } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            match command {
+                InferenceCommand::List { dataset, limit } => {
+                    print_json(ws.inference_runs(&dataset, limit)?)?
+                }
+                InferenceCommand::Get { id } => print_json(ws.inference_run(id)?)?,
+            }
+        }
         Command::Doctor => {
             let ffmpeg = std::process::Command::new("ffmpeg")
                 .arg("-version")
