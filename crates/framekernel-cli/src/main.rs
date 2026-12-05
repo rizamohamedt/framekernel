@@ -1,3 +1,171 @@
+use clap::{Parser, Subcommand};
+use framekernel_core::{Result, video, workspace::Workspace};
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(name = "framekernel", version, about = "Local video dataset runtime")]
+struct Cli {
+    #[arg(long, global = true, default_value = ".", help = "Workspace directory")]
+    workspace: PathBuf,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    Init,
+    Dataset {
+        #[command(subcommand)]
+        command: DatasetCommand,
+    },
+    Video {
+        #[command(subcommand)]
+        command: VideoCommand,
+    },
+    Doctor,
+}
+
+#[derive(Subcommand)]
+enum DatasetCommand {
+    Create {
+        name: String,
+    },
+    List,
+    Inspect {
+        name: String,
+    },
+    Import {
+        name: String,
+        source: PathBuf,
+    },
+    Query {
+        name: String,
+        #[arg(long, default_value_t = 100)]
+        limit: u32,
+    },
+    Frames {
+        name: String,
+        hash: String,
+        #[arg(long)]
+        at: f64,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    Clip {
+        name: String,
+        hash: String,
+        #[arg(long)]
+        start: f64,
+        #[arg(long)]
+        end: f64,
+        #[arg(long)]
+        output: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum VideoCommand {
+    Inspect {
+        path: PathBuf,
+    },
+    Frame {
+        path: PathBuf,
+        #[arg(long)]
+        at: f64,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    Clip {
+        path: PathBuf,
+        #[arg(long)]
+        start: f64,
+        #[arg(long)]
+        end: f64,
+        #[arg(long)]
+        output: PathBuf,
+    },
+}
+
+fn print_json(value: impl serde::Serialize) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(&value)?);
+    Ok(())
+}
+
+fn execute(cli: Cli) -> Result<()> {
+    match cli.command {
+        Command::Init => {
+            Workspace::init(&cli.workspace)?;
+            println!("initialized {}", cli.workspace.canonicalize()?.display());
+        }
+        Command::Dataset { command } => {
+            let mut ws = Workspace::open(&cli.workspace)?;
+            match command {
+                DatasetCommand::Create { name } => {
+                    ws.create_dataset(&name)?;
+                    println!("created {name}");
+                }
+                DatasetCommand::List => print_json(ws.list_datasets()?)?,
+                DatasetCommand::Inspect { name } => print_json(ws.dataset(&name)?)?,
+                DatasetCommand::Import { name, source } => print_json(ws.import(&name, &source)?)?,
+                DatasetCommand::Query { name, limit } => print_json(ws.videos(&name, limit)?)?,
+                DatasetCommand::Frames {
+                    name,
+                    hash,
+                    at,
+                    output,
+                } => {
+                    video::extract_frame(&ws.video_path(&name, &hash)?, at, &output)?;
+                    println!("{}", output.display());
+                }
+                DatasetCommand::Clip {
+                    name,
+                    hash,
+                    start,
+                    end,
+                    output,
+                } => {
+                    video::clip(&ws.video_path(&name, &hash)?, start, end, &output)?;
+                    println!("{}", output.display());
+                }
+            }
+        }
+        Command::Video { command } => match command {
+            VideoCommand::Inspect { path } => print_json(video::inspect(&path)?)?,
+            VideoCommand::Frame { path, at, output } => {
+                video::extract_frame(&path, at, &output)?;
+                println!("{}", output.display());
+            }
+            VideoCommand::Clip {
+                path,
+                start,
+                end,
+                output,
+            } => {
+                video::clip(&path, start, end, &output)?;
+                println!("{}", output.display());
+            }
+        },
+        Command::Doctor => {
+            let ffmpeg = std::process::Command::new("ffmpeg")
+                .arg("-version")
+                .output()?;
+            let ffprobe = std::process::Command::new("ffprobe")
+                .arg("-version")
+                .output()?;
+            print_json(
+                serde_json::json!({"ffmpeg": ffmpeg.status.success(), "ffprobe": ffprobe.status.success()}),
+            )?;
+            if !ffmpeg.status.success() || !ffprobe.status.success() {
+                std::process::exit(1);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn main() {
-    println!("framekernel workspace initialized");
+    if let Err(error) = execute(Cli::parse()) {
+        eprintln!("error: {error}");
+        std::process::exit(1);
+    }
 }
