@@ -87,3 +87,25 @@ fn validates_timestamp_bounds() {
     assert!(video::extract_frame(&input, 2.0, &frame).is_err());
     assert!(video::clip(&input, 1.0, 0.5, &dir.path().join("bad.mp4")).is_err());
 }
+
+#[test]
+fn directory_import_persists_and_detects_corruption() {
+    let dir = tempfile::tempdir().unwrap();
+    let videos = dir.path().join("videos");
+    std::fs::create_dir(&videos).unwrap();
+    fixture(&videos.join("first.mp4"));
+    std::fs::write(videos.join("broken.mp4"), b"broken").unwrap();
+    let mut ws = Workspace::init(dir.path()).unwrap();
+    ws.create_dataset("collection").unwrap();
+    let report = ws.import("collection", &videos).unwrap();
+    assert_eq!(report.scanned, 2);
+    assert_eq!(report.imported, 1);
+    assert_eq!(report.rejected.len(), 1);
+    let hash = ws.videos("collection", 10).unwrap()[0].hash.clone();
+    drop(ws);
+    let ws = Workspace::open(dir.path()).unwrap();
+    assert_eq!(ws.dataset("collection").unwrap().video_count, 1);
+    std::fs::write(ws.object_path(&hash).unwrap(), b"tampered").unwrap();
+    let result = ws.verify_dataset("collection").unwrap();
+    assert_eq!(result.mismatched, vec![hash]);
+}
