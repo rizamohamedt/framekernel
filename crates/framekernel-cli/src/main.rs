@@ -15,6 +15,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Query workspace metadata with read-only SQL.
+    Sql {
+        query: String,
+    },
     Curate {
         #[command(subcommand)]
         command: curation::Curation,
@@ -223,6 +227,9 @@ fn print_json(value: impl serde::Serialize) -> Result<()> {
 fn execute(cli: Cli) -> Result<()> {
     match cli.command {
         Command::Curate { command } => print_json(command.run(&Workspace::open(&cli.workspace)?)?)?,
+        Command::Sql { query } => {
+            print_json(Workspace::open(&cli.workspace)?.query_metadata(&query)?)?
+        }
         Command::Init => {
             Workspace::init(&cli.workspace)?;
             println!("initialized {}", cli.workspace.canonicalize()?.display());

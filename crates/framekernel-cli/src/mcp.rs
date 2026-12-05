@@ -67,6 +67,11 @@ struct BatchPage {
     limit: Option<u32>,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct Sql {
+    query: String,
+}
+
 fn failure(error: framekernel_core::Error) -> ErrorData {
     ErrorData::invalid_params(error.to_string(), None)
 }
@@ -76,6 +81,17 @@ fn json(value: impl serde::Serialize) -> std::result::Result<String, ErrorData> 
 
 #[tool_router]
 impl Server {
+    #[tool(
+        description = "Run a read-only workspace metadata SELECT across videos, datasets, dataset_videos, annotations, sections, video_tags, batches, batch_frames, inference_runs or artifacts. Returns at most 100 rows."
+    )]
+    fn query_metadata(&self, Parameters(p): Parameters<Sql>) -> Result<String, ErrorData> {
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .query_metadata(&p.query)
+                .map_err(failure)?,
+        )
+    }
     #[tool(description = "Add or remove one tag on a recording")]
     fn update_tag(&self, Parameters(p): Parameters<TagEdit>) -> Result<String, ErrorData> {
         let ws = Workspace::open(&self.root).map_err(failure)?;
