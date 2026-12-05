@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand};
 use framekernel_core::{Result, video, workspace::Workspace};
 use std::path::PathBuf;
+mod curation;
 mod mcp;
 
 #[derive(Parser)]
@@ -14,6 +15,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    Curate {
+        #[command(subcommand)]
+        command: curation::Curation,
+    },
     Batch {
         #[command(subcommand)]
         command: BatchCommand,
@@ -202,6 +207,7 @@ fn print_json(value: impl serde::Serialize) -> Result<()> {
 
 fn execute(cli: Cli) -> Result<()> {
     match cli.command {
+        Command::Curate { command } => print_json(command.run(&Workspace::open(&cli.workspace)?)?)?,
         Command::Init => {
             Workspace::init(&cli.workspace)?;
             println!("initialized {}", cli.workspace.canonicalize()?.display());

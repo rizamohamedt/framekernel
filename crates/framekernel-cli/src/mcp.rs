@@ -1,3 +1,4 @@
+use crate::curation::{Curation, SectionEdit, SectionId, TagEdit, TagQuery, Timeline};
 use framekernel_core::workspace::Workspace;
 use rmcp::{
     ErrorData, ServiceExt, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -75,6 +76,32 @@ fn json(value: impl serde::Serialize) -> std::result::Result<String, ErrorData> 
 
 #[tool_router]
 impl Server {
+    #[tool(description = "Add or remove one tag on a recording")]
+    fn update_tag(&self, Parameters(p): Parameters<TagEdit>) -> Result<String, ErrorData> {
+        let ws = Workspace::open(&self.root).map_err(failure)?;
+        json(Curation::Tag(p).run(&ws).map_err(failure)?)
+    }
+    #[tool(description = "Page through videos matching a dataset tag")]
+    fn tagged_videos(&self, Parameters(p): Parameters<TagQuery>) -> Result<String, ErrorData> {
+        let ws = Workspace::open(&self.root).map_err(failure)?;
+        json(Curation::Tagged(p).run(&ws).map_err(failure)?)
+    }
+    #[tool(description = "Label a time interval or correct an existing section")]
+    fn save_section(&self, Parameters(p): Parameters<SectionEdit>) -> Result<String, ErrorData> {
+        let ws = Workspace::open(&self.root).map_err(failure)?;
+        json(Curation::Section(p).run(&ws).map_err(failure)?)
+    }
+    #[tool(description = "List labeled sections of a recording")]
+    fn list_sections(&self, Parameters(p): Parameters<Timeline>) -> Result<String, ErrorData> {
+        let ws = Workspace::open(&self.root).map_err(failure)?;
+        json(Curation::Timeline(p).run(&ws).map_err(failure)?)
+    }
+    #[tool(description = "Render a saved section as a video artifact")]
+    fn clip_section(&self, Parameters(p): Parameters<SectionId>) -> Result<String, ErrorData> {
+        let ws = Workspace::open(&self.root).map_err(failure)?;
+        json(Curation::Clip(p).run(&ws).map_err(failure)?)
+    }
+
     #[tool(
         description = "Start sampled video analysis with per-video object tracking. Poll batch_status with the returned id."
     )]
