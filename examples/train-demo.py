@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory() as tmp:
     report=experiment("compare",a["experiment"],b["experiment"])
     predicted=experiment("predict",a["experiment"],video["hash"],"0.5")
     assert report["accuracy"]["left"] == 1 and predicted["label"]=="cool", (report,predicted)
+    seg=experiment("segment",a["experiment"],"validation",video["hash"],"--interval","0.5")
+    assert seg["windows"]==2 and len(seg["sections"])==1 and seg["sections"][0]["label"]=="cool", seg
+    artifact=json.loads(fk("curate","clip",str(seg["sections"][0]["id"])).stdout)
+    assert Path(artifact["path"]).is_file()
     bad=fk("experiment","--python",python,"train","training","training",check=False)
     assert bad.returncode and "share source videos" in bad.stderr
     print(json.dumps(dict(comparison=report,prediction=predicted)))

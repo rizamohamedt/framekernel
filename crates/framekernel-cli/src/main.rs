@@ -85,6 +85,16 @@ enum Command {
 
 #[derive(Subcommand)]
 enum ExperimentCommand {
+    /// Generate a timeline from the saved classifier, merging adjacent equal labels.
+    Segment {
+        experiment: String,
+        dataset: String,
+        hash: String,
+        #[arg(long, default_value_t = 1.)]
+        interval: f64,
+        #[arg(long, default_value_t = 0.5)]
+        threshold: f64,
+    },
     Train {
         training: String,
         validation: String,
@@ -319,6 +329,22 @@ fn execute(cli: Cli) -> Result<()> {
                     &epochs.to_string(),
                     "--seed",
                     &seed.to_string(),
+                ]),
+                ExperimentCommand::Segment {
+                    experiment,
+                    dataset,
+                    hash,
+                    interval,
+                    threshold,
+                } => proc.args([
+                    "segment",
+                    &experiment,
+                    &dataset,
+                    &hash,
+                    "--interval",
+                    &interval.to_string(),
+                    "--threshold",
+                    &threshold.to_string(),
                 ]),
                 ExperimentCommand::Compare { left, right } => proc.args(["compare", &left, &right]),
                 ExperimentCommand::Predict {

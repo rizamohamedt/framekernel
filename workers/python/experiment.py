@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import sqlite3
 import subprocess
@@ -104,6 +105,47 @@ def read_run(state, key):
     return state/"experiments"/key
 
 
+def segment(state, args):
+    if not 0.1 <= args.interval <= 3600 or not 0 <= args.threshold <= 1:
+        raise ValueError("interval must be 0.1–3600 seconds and threshold 0–1")
+    model_dir = read_run(state, args.experiment)
+    report = json.loads((model_dir / "report.json").read_text())
+    head = json.loads((model_dir / "head.json").read_text())
+    weights, bias = torch.tensor(head["weight"]), torch.tensor(head["bias"])
+    with sqlite3.connect((state / "metadata.db").as_uri()+"?mode=rw", uri=True) as db:
+        video = db.execute("SELECT v.duration FROM videos v JOIN dataset_videos m ON m.video_hash=v.hash "
+                           "JOIN datasets d ON d.id=m.dataset_id WHERE d.name=? AND v.hash=?",
+                           (args.dataset,args.hash)).fetchone()
+        if not video:
+            raise ValueError("video missing from dataset")
+        duration = video[0]
+        windows = math.ceil(duration/args.interval)
+        if windows > 4096:
+            raise ValueError("more than 4096 samples requested; increase interval")
+        net = backbone()
+        sections = []
+        for index in range(windows):
+            start = index * args.interval
+            end = min((index+1) * args.interval, duration)
+            x = features(net,state,[dict(hash=args.hash,start=start,end=end)])
+            scores = torch.nn.functional.linear(x,weights,bias).softmax(1)[0]
+            score = float(scores.max())
+            if score < args.threshold:
+                continue
+            label = report["labels"][int(scores.argmax())]
+            if sections and sections[-1]["label"] == label and sections[-1]["end"] == start:
+                sections[-1]["end"] = end
+            else:
+                sections.append(dict(label=label,start=start,end=end))
+        for section in sections:
+            cur = db.execute("INSERT INTO sections(dataset,hash,label,start,end) VALUES(?,?,?,?,?)",
+                             (args.dataset,args.hash,section["label"],section["start"],section["end"]))
+            db.execute("INSERT INTO section_predictions(section,experiment,interval,threshold) VALUES(?,?,?,?)",
+                       (cur.lastrowid,args.experiment,args.interval,args.threshold))
+            section["id"] = cur.lastrowid
+        return dict(experiment=args.experiment, windows=windows, sections=sections)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--workspace", required=True, type=Path)
@@ -120,10 +162,18 @@ def main():
     predict.add_argument("experiment")
     predict.add_argument("hash")
     predict.add_argument("at",type=float)
+    timeline=sub.add_parser("segment")
+    timeline.add_argument("experiment")
+    timeline.add_argument("dataset")
+    timeline.add_argument("hash")
+    timeline.add_argument("--interval",type=float,default=1.)
+    timeline.add_argument("--threshold",type=float,default=0.5)
     args=parser.parse_args()
     state=args.workspace.resolve()/".framekernel"
     if args.command=="train":
         result=train(state,args)
+    elif args.command=="segment":
+        result=segment(state,args)
     elif args.command=="compare":
         a,b=[json.loads((read_run(state,key)/"report.json").read_text()) for key in (args.left,args.right)]
         if a["evaluation_signature"]!=b["evaluation_signature"]:
