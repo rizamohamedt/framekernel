@@ -3,6 +3,7 @@ pub mod artifacts;
 pub mod dataset;
 pub mod error;
 pub mod inference;
+pub mod process;
 pub mod video;
 pub mod workspace;
 

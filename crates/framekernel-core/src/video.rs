@@ -1,7 +1,8 @@
-use crate::{Error, Result};
+use crate::{Error, Result, process};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VideoMetadata {
@@ -32,13 +33,7 @@ struct Format {
 }
 
 fn run(mut command: Command) -> Result<Vec<u8>> {
-    let output = command.output()?;
-    if !output.status.success() {
-        return Err(Error::Video(
-            String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        ));
-    }
-    Ok(output.stdout)
+    Ok(process::run(&mut command, Duration::from_secs(60), 1024 * 1024)?.stdout)
 }
 
 fn rate(s: &str) -> Option<f64> {

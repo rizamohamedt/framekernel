@@ -1,7 +1,7 @@
-use crate::{Error, Result, workspace::Workspace};
+use crate::{Error, Result, process, workspace::Workspace};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use std::{path::Path, process::Command};
+use std::{path::Path, process::Command, time::Duration};
 
 const WORKER: &str = include_str!("../../../workers/python/infer.py");
 
@@ -49,18 +49,15 @@ impl Workspace {
         let script = temp.path().join("worker.py");
         let artifact = self.extract_frame_artifact(dataset, hash, timestamp)?;
         std::fs::write(&script, WORKER)?;
-        let result = Command::new(python)
-            .arg(&script)
-            .arg(&artifact.path)
-            .args(["--threshold", &threshold.to_string()])
-            .env("TORCH_FORCE_WEIGHTS_ONLY_LOAD", "1")
-            .output()?;
-        if !result.status.success() {
-            return Err(Error::Video(format!(
-                "inference worker failed: {}",
-                String::from_utf8_lossy(&result.stderr).trim()
-            )));
-        }
+        let result = process::run(
+            Command::new(python)
+                .arg(&script)
+                .arg(&artifact.path)
+                .args(["--threshold", &threshold.to_string()])
+                .env("TORCH_FORCE_WEIGHTS_ONLY_LOAD", "1"),
+            Duration::from_secs(180),
+            4 * 1024 * 1024,
+        )?;
         let response: WorkerResponse = serde_json::from_slice(&result.stdout)?;
         if response.protocol_version != 1 {
             return Err(Error::Invalid("unsupported worker protocol version".into()));
