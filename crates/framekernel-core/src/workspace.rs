@@ -58,6 +58,15 @@ impl Workspace {
         if !has_artifact_id {
             db.execute("ALTER TABLE inference_runs ADD COLUMN artifact_id INTEGER REFERENCES artifacts(id)", [])?;
         }
+        let has_end_timestamp = db
+            .prepare("PRAGMA table_info(artifacts)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<std::result::Result<Vec<_>, _>>()?
+            .iter()
+            .any(|name| name == "end_timestamp");
+        if !has_end_timestamp {
+            db.execute("ALTER TABLE artifacts ADD COLUMN end_timestamp REAL", [])?;
+        }
         Ok(Self { root, db })
     }
 

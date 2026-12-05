@@ -128,10 +128,14 @@ fn frame_artifacts_are_persistent_and_scoped_to_workspace() {
         ws.root().join(".framekernel/artifacts")
     );
     assert!(ws.extract_frame_artifact("demo", &hash, 3.0).is_err());
+    let clip = ws.clip_artifact("demo", &hash, 0.25, 1.25).unwrap();
+    assert_eq!(clip.end_timestamp, Some(1.25));
+    assert!(clip.path.is_file());
     drop(ws);
     let ws = Workspace::open(dir.path()).unwrap();
     let stored = ws.artifact(artifact.id).unwrap();
     assert_eq!(stored.bytes, artifact.bytes);
-    assert_eq!(ws.artifacts(10).unwrap().len(), 1);
-    assert!(ws.artifact(artifact.id + 1).is_err());
+    assert_eq!(ws.artifacts(10).unwrap().len(), 2);
+    assert_eq!(ws.artifact(clip.id).unwrap().end_timestamp, Some(1.25));
+    assert!(ws.artifact(clip.id + 1).is_err());
 }
