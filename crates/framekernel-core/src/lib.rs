@@ -8,4 +8,5 @@ pub mod video;
 pub mod workspace;
 
 pub use error::{Error, Result};
+pub mod batch;
 mod tracking;

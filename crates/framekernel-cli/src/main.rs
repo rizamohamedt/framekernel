@@ -14,6 +14,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    Batch {
+        #[command(subcommand)]
+        command: BatchCommand,
+    },
     Init,
     Dataset {
         #[command(subcommand)]
@@ -52,6 +56,28 @@ enum Command {
     Doctor,
 }
 
+#[derive(Subcommand)]
+enum BatchCommand {
+    Run {
+        dataset: String,
+        #[arg(long, default_value_t = 1.0)]
+        interval: f64,
+        #[arg(long, default_value_t = 0.5)]
+        threshold: f64,
+        #[arg(long)]
+        python: PathBuf,
+    },
+    Status {
+        id: i64,
+    },
+    Results {
+        id: i64,
+        #[arg(long, default_value_t = 0)]
+        after: i64,
+        #[arg(long, default_value_t = 20)]
+        limit: u32,
+    },
+}
 #[derive(Subcommand)]
 enum McpCommand {
     Serve {
@@ -290,6 +316,26 @@ fn execute(cli: Cli) -> Result<()> {
                 runtime.block_on(mcp::serve(root, python))?;
             }
         },
+        Command::Batch { command } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            match command {
+                BatchCommand::Run {
+                    dataset,
+                    interval,
+                    threshold,
+                    python,
+                } => {
+                    let id = ws.queue_batch(&dataset, interval, threshold)?;
+                    eprintln!("batch {id}");
+                    ws.execute_batch(id, &python)?;
+                    print_json(ws.batch_status(id)?)?;
+                }
+                BatchCommand::Status { id } => print_json(ws.batch_status(id)?)?,
+                BatchCommand::Results { id, after, limit } => {
+                    print_json(ws.batch_results(id, after, limit)?)?
+                }
+            }
+        }
         Command::Doctor => {
             let ffmpeg = std::process::Command::new("ffmpeg")
                 .arg("-version")

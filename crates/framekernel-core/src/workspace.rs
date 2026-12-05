@@ -43,6 +43,9 @@ impl Workspace {
                 x2 REAL NOT NULL, y2 REAL NOT NULL
             );
             CREATE INDEX IF NOT EXISTS annotations_by_label ON annotations(label,score);
+            CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY,dataset TEXT NOT NULL,interval REAL NOT NULL,threshold REAL NOT NULL,state TEXT NOT NULL,error TEXT);
+            CREATE TABLE IF NOT EXISTS batch_inputs(batch INTEGER REFERENCES batches(id),hash TEXT REFERENCES videos(hash),duration REAL NOT NULL,PRIMARY KEY(batch,hash));
+            CREATE TABLE IF NOT EXISTS batch_frames(batch INTEGER REFERENCES batches(id),run INTEGER REFERENCES inference_runs(id),tracks TEXT NOT NULL,PRIMARY KEY(batch,run));
             CREATE TABLE IF NOT EXISTS artifacts (
                 id INTEGER PRIMARY KEY, video_hash TEXT NOT NULL REFERENCES videos(hash),
                 timestamp REAL NOT NULL, kind TEXT NOT NULL, filename TEXT NOT NULL UNIQUE,
