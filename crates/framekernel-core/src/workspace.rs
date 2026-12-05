@@ -29,6 +29,13 @@ impl Workspace {
                 PRIMARY KEY(dataset_id, video_hash)
             );
             CREATE INDEX IF NOT EXISTS dataset_videos_by_hash ON dataset_videos(video_hash);
+            CREATE TABLE IF NOT EXISTS inference_runs (
+                id INTEGER PRIMARY KEY, dataset_id INTEGER NOT NULL REFERENCES datasets(id),
+                video_hash TEXT NOT NULL REFERENCES videos(hash), timestamp REAL NOT NULL,
+                model TEXT NOT NULL, torch_version TEXT NOT NULL, detections_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS inference_runs_by_dataset ON inference_runs(dataset_id,id);
         ")?;
         Ok(Self { root, db })
     }
