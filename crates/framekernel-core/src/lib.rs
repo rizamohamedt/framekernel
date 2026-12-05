@@ -10,6 +10,7 @@ pub mod workspace;
 pub use error::{Error, Result};
 pub mod batch;
 pub mod curation;
+mod masks;
 mod query;
 pub mod sources;
 mod tracking;

@@ -15,6 +15,17 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Extract per-instance masks as PNGs with labels and confidence scores.
+    Masks {
+        dataset: String,
+        hash: String,
+        #[arg(long)]
+        at: f64,
+        #[arg(long, default_value_t = 0.5)]
+        threshold: f64,
+        #[arg(long)]
+        python: PathBuf,
+    },
     /// Query workspace metadata with read-only SQL.
     Sql {
         query: String,
@@ -230,6 +241,16 @@ fn execute(cli: Cli) -> Result<()> {
         Command::Sql { query } => {
             print_json(Workspace::open(&cli.workspace)?.query_metadata(&query)?)?
         }
+        Command::Masks {
+            dataset,
+            hash,
+            at,
+            threshold,
+            python,
+        } => print_json(
+            Workspace::open(&cli.workspace)?
+                .segment_frame(&dataset, &hash, at, threshold, &python)?,
+        )?,
         Command::Init => {
             Workspace::init(&cli.workspace)?;
             println!("initialized {}", cli.workspace.canonicalize()?.display());

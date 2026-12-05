@@ -49,6 +49,10 @@ impl Workspace {
         let script = temp.path().join("worker.py");
         let artifact = self.extract_frame_artifact(dataset, hash, timestamp)?;
         std::fs::write(&script, WORKER)?;
+        std::fs::write(
+            temp.path().join("weights.py"),
+            include_str!("../../../workers/python/weights.py"),
+        )?;
         let result = process::run(
             Command::new(python)
                 .arg(&script)

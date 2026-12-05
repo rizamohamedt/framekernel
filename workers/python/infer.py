@@ -1,12 +1,9 @@
 """Fixed SSDlite object detection worker. Protocol v1: image path and threshold in, JSON out."""
 import argparse
-import hashlib
 import json
 import os
 import sys
-import tempfile
-import urllib.request
-from pathlib import Path
+from weights import checked_weights
 
 os.environ["TORCH_FORCE_WEIGHTS_ONLY_LOAD"] = "1"
 
@@ -23,34 +20,6 @@ WEIGHT_URL = "https://download.pytorch.org/models/ssdlite320_mobilenet_v3_large_
 WEIGHT_NAME = "ssdlite320_mobilenet_v3_large_coco-a79551df.pth"
 
 
-def weight_path() -> Path:
-    cache = Path(torch.hub.get_dir()) / "checkpoints"
-    cache.mkdir(parents=True, exist_ok=True)
-    target = cache / WEIGHT_NAME
-    if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == WEIGHT_SHA256:
-        return target
-    with tempfile.NamedTemporaryFile(dir=cache, delete=False) as output:
-        temp = Path(output.name)
-        try:
-            digest = hashlib.sha256()
-            size = 0
-            with urllib.request.urlopen(WEIGHT_URL, timeout=30) as response:
-                while chunk := response.read(1024 * 1024):
-                    size += len(chunk)
-                    if size > 50 * 1024 * 1024:
-                        raise ValueError("model weights exceed 50 MiB")
-                    digest.update(chunk)
-                    output.write(chunk)
-            if digest.hexdigest() != WEIGHT_SHA256:
-                raise ValueError("model weight checksum mismatch")
-            output.flush()
-            os.fsync(output.fileno())
-            temp.replace(target)
-        finally:
-            temp.unlink(missing_ok=True)
-    return target
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("image")
@@ -60,7 +29,7 @@ def main() -> None:
         parser.error("threshold must be between 0 and 1")
     weights = SSDLite320_MobileNet_V3_Large_Weights.COCO_V1
     model = ssdlite320_mobilenet_v3_large(weights=None, weights_backbone=None)
-    state = torch.load(weight_path(), map_location="cpu", weights_only=True)
+    state = torch.load(checked_weights(WEIGHT_URL, WEIGHT_SHA256, 50 << 20), map_location="cpu", weights_only=True)
     model.load_state_dict(state)
     model.eval()
     with Image.open(args.image) as source:

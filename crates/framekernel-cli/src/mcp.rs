@@ -82,6 +82,29 @@ fn json(value: impl serde::Serialize) -> std::result::Result<String, ErrorData> 
 #[tool_router]
 impl Server {
     #[tool(
+        description = "Segment one video frame into instance masks. Returns a zip artifact containing PNGs and a label manifest."
+    )]
+    fn segment_frame(
+        &self,
+        Parameters(p): Parameters<InferenceRequest>,
+    ) -> Result<String, ErrorData> {
+        let python = self.python.as_ref().ok_or_else(|| {
+            ErrorData::invalid_params("configure --python for segmentation", None)
+        })?;
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .segment_frame(
+                    &p.dataset,
+                    &p.hash,
+                    p.timestamp,
+                    p.threshold.unwrap_or(0.5),
+                    python,
+                )
+                .map_err(failure)?,
+        )
+    }
+    #[tool(
         description = "Run a read-only workspace metadata SELECT across videos, datasets, dataset_videos, annotations, sections, video_tags, batches, batch_frames, inference_runs or artifacts. Returns at most 100 rows."
     )]
     fn query_metadata(&self, Parameters(p): Parameters<Sql>) -> Result<String, ErrorData> {
