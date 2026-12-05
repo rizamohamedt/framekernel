@@ -109,3 +109,27 @@ fn directory_import_persists_and_detects_corruption() {
     let result = ws.verify_dataset("collection").unwrap();
     assert_eq!(result.mismatched, vec![hash]);
 }
+
+#[test]
+fn frame_artifacts_are_persistent_and_scoped_to_workspace() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("sample.mp4");
+    fixture(&input);
+    let mut ws = Workspace::init(dir.path()).unwrap();
+    ws.create_dataset("demo").unwrap();
+    ws.import("demo", &input).unwrap();
+    let hash = ws.videos("demo", 10).unwrap()[0].hash.clone();
+    let artifact = ws.extract_frame_artifact("demo", &hash, 0.5).unwrap();
+    assert!(artifact.path.is_file());
+    assert_eq!(
+        artifact.path.parent().unwrap(),
+        ws.root().join(".framekernel/artifacts")
+    );
+    assert!(ws.extract_frame_artifact("demo", &hash, 3.0).is_err());
+    drop(ws);
+    let ws = Workspace::open(dir.path()).unwrap();
+    let stored = ws.artifact(artifact.id).unwrap();
+    assert_eq!(stored.bytes, artifact.bytes);
+    assert_eq!(ws.artifacts(10).unwrap().len(), 1);
+    assert!(ws.artifact(artifact.id + 1).is_err());
+}
