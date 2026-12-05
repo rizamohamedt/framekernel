@@ -13,14 +13,19 @@ from weights import checked_weights
 digest = "bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0"
 
 
-def main():
-    frame, output, threshold = sys.argv[1:]
+def load_model(threshold):
     weights = MaskRCNN_ResNet50_FPN_Weights.COCO_V1
     model = maskrcnn_resnet50_fpn(weights=None, weights_backbone=None,
                                    box_score_thresh=float(threshold), box_detections_per_img=32)
     state = torch.load(checked_weights(weights.url, digest, 200 << 20), weights_only=True,
                        map_location="cpu")
     model.load_state_dict(state)
+    return model.eval(), weights
+
+
+def main():
+    frame, output, threshold = sys.argv[1:]
+    model, weights = load_model(threshold)
     with Image.open(frame) as image:
         width, height = image.size
         if width * height > 4096 * 2160:

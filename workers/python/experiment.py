@@ -19,7 +19,7 @@ from weights import checked_weights
 
 
 def samples(db, dataset):
-    rows = db.execute("SELECT hash,label,start,end FROM sections WHERE dataset=? ORDER BY hash,start,end,id", (dataset,))
+    rows = db.execute("SELECT hash,label,start,end FROM sections WHERE dataset=? AND NOT EXISTS (SELECT 1 FROM section_predictions WHERE section=sections.id) ORDER BY hash,start,end,id", (dataset,))
     result = [dict(hash=h, label=l, start=s, end=e) for h, l, s, e in rows.fetchmany(513)]
     if not 1 <= len(result) <= 512:
         raise ValueError("expected 1–512 labeled sections per split")

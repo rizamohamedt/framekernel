@@ -22,6 +22,25 @@ enum Command {
         #[command(subcommand)]
         command: ExperimentCommand,
     },
+    /// Track the instance under a normalized seed point across sampled frames.
+    TrackMask {
+        dataset: String,
+        hash: String,
+        #[arg(long)]
+        start: f64,
+        #[arg(long)]
+        end: f64,
+        #[arg(long)]
+        x: f64,
+        #[arg(long)]
+        y: f64,
+        #[arg(long, default_value_t = 1.)]
+        interval: f64,
+        #[arg(long, default_value_t = 0.5)]
+        threshold: f64,
+        #[arg(long)]
+        python: PathBuf,
+    },
     /// Extract per-instance masks as PNGs with labels and confidence scores.
     Masks {
         dataset: String,
@@ -284,6 +303,63 @@ fn execute(cli: Cli) -> Result<()> {
         Command::Curate { command } => print_json(command.run(&Workspace::open(&cli.workspace)?)?)?,
         Command::Sql { query } => {
             print_json(Workspace::open(&cli.workspace)?.query_metadata(&query)?)?
+        }
+        Command::TrackMask {
+            dataset,
+            hash,
+            start,
+            end,
+            x,
+            y,
+            interval,
+            threshold,
+            python,
+        } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            let input = ws.video_path(&dataset, &hash)?;
+            let duration = video::inspect(&input)?.duration;
+            let count = ((end - start) / interval).ceil();
+            if !(start >= 0.
+                && end > start
+                && end <= duration
+                && interval > 0.
+                && (1. ..=64.).contains(&count)
+                && [x, y, threshold].iter().all(|v| (0. ..=1.).contains(v)))
+            {
+                return Err(framekernel_core::Error::Invalid("expected a valid video interval, at most 64 samples and normalized coordinates".into()));
+            }
+            let temp = tempfile::tempdir()?;
+            for i in 0..count as usize {
+                video::extract_frame(
+                    &input,
+                    start + i as f64 * interval,
+                    &temp.path().join(format!("{i:02}.jpg")),
+                )?;
+            }
+            for (name, source) in [
+                ("track.py", include_str!("../../../workers/python/track.py")),
+                ("masks.py", include_str!("../../../workers/python/masks.py")),
+                (
+                    "weights.py",
+                    include_str!("../../../workers/python/weights.py"),
+                ),
+            ] {
+                std::fs::write(temp.path().join(name), source)?;
+            }
+            let output = tempfile::Builder::new()
+                .prefix("track-")
+                .suffix(".zip")
+                .tempfile_in(ws.root().join(".framekernel/artifacts"))?;
+            framekernel_core::process::run(
+                std::process::Command::new(python)
+                    .arg(temp.path().join("track.py"))
+                    .arg(temp.path())
+                    .arg(output.path())
+                    .args([start, interval, x, y, threshold].map(|v| v.to_string())),
+                std::time::Duration::from_secs(600),
+                65536,
+            )?;
+            print_json(ws.save_mask_archive(&hash, start, Some(end), output)?)?;
         }
         Command::Masks {
             dataset,

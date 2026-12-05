@@ -36,9 +36,20 @@ impl Workspace {
             Duration::from_secs(300),
             65536,
         )?;
+        self.save_mask_archive(hash, at, None, output)
+    }
+
+    pub fn save_mask_archive(
+        &self,
+        hash: &str,
+        at: f64,
+        end: Option<f64>,
+        output: tempfile::NamedTempFile,
+    ) -> Result<Artifact> {
+        let kind = if end.is_some() { "mask-track" } else { "masks" };
         let filename = output.path().file_name().unwrap().to_string_lossy();
         let tx = self.db.unchecked_transaction()?;
-        tx.execute("INSERT INTO artifacts(video_hash,timestamp,kind,filename,bytes) VALUES(?,?,'masks',?,?)",params![hash,at,filename,output.as_file().metadata()?.len() as i64])?;
+        tx.execute("INSERT INTO artifacts(video_hash,timestamp,end_timestamp,kind,filename,bytes) VALUES(?,?,?,?,?,?)",params![hash,at,end,kind,filename,output.as_file().metadata()?.len() as i64])?;
         let id = tx.last_insert_rowid();
         let (_, path) = output.keep().map_err(|e| Error::Io(e.error))?;
         if let Err(err) = tx.commit() {
