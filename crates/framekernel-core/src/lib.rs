@@ -9,4 +9,5 @@ pub mod workspace;
 
 pub use error::{Error, Result};
 pub mod batch;
+pub mod curation;
 mod tracking;

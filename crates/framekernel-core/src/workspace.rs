@@ -30,6 +30,9 @@ impl Workspace {
                 PRIMARY KEY(dataset_id, video_hash)
             );
             CREATE INDEX IF NOT EXISTS dataset_videos_by_hash ON dataset_videos(video_hash);
+            CREATE TABLE IF NOT EXISTS video_tags(dataset TEXT REFERENCES datasets(name),hash TEXT REFERENCES videos(hash),tag TEXT NOT NULL,PRIMARY KEY(dataset,tag,hash));
+            CREATE TABLE IF NOT EXISTS sections(id INTEGER PRIMARY KEY,dataset TEXT REFERENCES datasets(name),hash TEXT REFERENCES videos(hash),label TEXT NOT NULL,start REAL NOT NULL,end REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS sections_by_video ON sections(dataset,hash,id);
             CREATE TABLE IF NOT EXISTS inference_runs (
                 id INTEGER PRIMARY KEY, dataset_id INTEGER NOT NULL REFERENCES datasets(id),
                 video_hash TEXT NOT NULL REFERENCES videos(hash), timestamp REAL NOT NULL,
