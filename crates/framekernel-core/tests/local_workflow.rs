@@ -39,6 +39,16 @@ fn imports_deduplicates_and_processes_video() {
     assert_eq!(videos[0].codec, "mpeg4");
     assert!(videos[0].duration >= 1.9);
     assert_eq!(ws.dataset("robotics").unwrap().version, 1);
+    let report = ws.verify_dataset("robotics").unwrap();
+    assert_eq!(report.checked, 1);
+    assert!(report.missing.is_empty() && report.mismatched.is_empty());
+    let export = dir.path().join("export.jsonl");
+    assert_eq!(ws.export_jsonl("robotics", &export).unwrap(), 1);
+    assert!(
+        std::fs::read_to_string(export)
+            .unwrap()
+            .contains(&videos[0].hash)
+    );
     let stored = ws.video_path("robotics", &videos[0].hash).unwrap();
     std::fs::remove_file(input).unwrap();
     let frame = dir.path().join("frame.jpg");

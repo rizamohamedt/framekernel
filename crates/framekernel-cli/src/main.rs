@@ -38,6 +38,14 @@ enum DatasetCommand {
         name: String,
         source: PathBuf,
     },
+    Verify {
+        name: String,
+    },
+    Export {
+        name: String,
+        #[arg(long)]
+        output: PathBuf,
+    },
     Query {
         name: String,
         #[arg(long, default_value_t = 100)]
@@ -107,6 +115,18 @@ fn execute(cli: Cli) -> Result<()> {
                 DatasetCommand::List => print_json(ws.list_datasets()?)?,
                 DatasetCommand::Inspect { name } => print_json(ws.dataset(&name)?)?,
                 DatasetCommand::Import { name, source } => print_json(ws.import(&name, &source)?)?,
+                DatasetCommand::Verify { name } => {
+                    let report = ws.verify_dataset(&name)?;
+                    let valid = report.missing.is_empty() && report.mismatched.is_empty();
+                    print_json(report)?;
+                    if !valid {
+                        std::process::exit(2);
+                    }
+                }
+                DatasetCommand::Export { name, output } => {
+                    let count = ws.export_jsonl(&name, &output)?;
+                    println!("exported {count} records to {}", output.display());
+                }
                 DatasetCommand::Query { name, limit } => print_json(ws.videos(&name, limit)?)?,
                 DatasetCommand::Frames {
                     name,

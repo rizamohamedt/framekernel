@@ -36,6 +36,13 @@ pub struct ImportReport {
     pub rejected: Vec<String>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct VerifyReport {
+    pub checked: usize,
+    pub missing: Vec<String>,
+    pub mismatched: Vec<String>,
+}
+
 impl Workspace {
     pub fn create_dataset(&self, name: &str) -> Result<()> {
         validate_name(name)?;
@@ -163,6 +170,66 @@ impl Workspace {
         }
         tx.commit()?;
         Ok(inserted)
+    }
+
+    pub fn verify_dataset(&self, name: &str) -> Result<VerifyReport> {
+        let _ = self.dataset(name)?;
+        let mut report = VerifyReport {
+            checked: 0,
+            missing: vec![],
+            mismatched: vec![],
+        };
+        let mut stmt = self.db.prepare("SELECT dv.video_hash FROM dataset_videos dv JOIN datasets d ON d.id=dv.dataset_id WHERE d.name=?1 ORDER BY dv.video_hash")?;
+        let hashes = stmt.query_map([name], |r| r.get::<_, String>(0))?;
+        for hash in hashes {
+            let hash = hash?;
+            report.checked += 1;
+            let path = self.object_path(&hash)?;
+            if !path.is_file() {
+                report.missing.push(hash);
+                continue;
+            }
+            let mut reader = BufReader::new(File::open(path)?);
+            let mut hasher = Sha256::new();
+            let mut buffer = [0_u8; 1024 * 1024];
+            loop {
+                let n = reader.read(&mut buffer)?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update(&buffer[..n]);
+            }
+            if hex::encode(hasher.finalize()) != hash {
+                report.mismatched.push(hash);
+            }
+        }
+        Ok(report)
+    }
+
+    pub fn export_jsonl(&self, name: &str, path: &Path) -> Result<usize> {
+        let _ = self.dataset(name)?;
+        let mut output = File::create(path)?;
+        let mut count = 0;
+        let mut stmt = self.db.prepare("SELECT v.hash,dv.source_name,v.bytes,v.duration,v.width,v.height,v.codec,v.frame_rate FROM videos v JOIN dataset_videos dv ON v.hash=dv.video_hash JOIN datasets d ON d.id=dv.dataset_id WHERE d.name=?1 ORDER BY dv.source_name")?;
+        let rows = stmt.query_map([name], |r| {
+            Ok(Video {
+                hash: r.get(0)?,
+                source_name: r.get(1)?,
+                bytes: r.get(2)?,
+                duration: r.get(3)?,
+                width: r.get(4)?,
+                height: r.get(5)?,
+                codec: r.get(6)?,
+                frame_rate: r.get(7)?,
+            })
+        })?;
+        for video in rows {
+            serde_json::to_writer(&mut output, &video?)?;
+            output.write_all(b"\n")?;
+            count += 1;
+        }
+        output.flush()?;
+        Ok(count)
     }
 
     pub fn video_path(&self, dataset: &str, hash: &str) -> Result<std::path::PathBuf> {
