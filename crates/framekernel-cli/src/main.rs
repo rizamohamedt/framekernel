@@ -15,6 +15,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Train, compare or apply local frame classifiers using the fixed ML worker.
+    Experiment {
+        #[arg(long)]
+        python: PathBuf,
+        #[command(subcommand)]
+        command: ExperimentCommand,
+    },
     /// Extract per-instance masks as PNGs with labels and confidence scores.
     Masks {
         dataset: String,
@@ -76,6 +83,26 @@ enum Command {
     Doctor,
 }
 
+#[derive(Subcommand)]
+enum ExperimentCommand {
+    Train {
+        training: String,
+        validation: String,
+        #[arg(long, default_value_t = 30)]
+        epochs: u32,
+        #[arg(long, default_value_t = 42)]
+        seed: u32,
+    },
+    Compare {
+        left: String,
+        right: String,
+    },
+    Predict {
+        experiment: String,
+        hash: String,
+        at: f64,
+    },
+}
 #[derive(Subcommand)]
 enum BatchCommand {
     Run {
@@ -251,6 +278,55 @@ fn execute(cli: Cli) -> Result<()> {
             Workspace::open(&cli.workspace)?
                 .segment_frame(&dataset, &hash, at, threshold, &python)?,
         )?,
+        Command::Experiment { python, command } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            let temp = tempfile::tempdir()?;
+            for (name, source) in [
+                (
+                    "experiment.py",
+                    include_str!("../../../workers/python/experiment.py"),
+                ),
+                ("infer.py", include_str!("../../../workers/python/infer.py")),
+                (
+                    "weights.py",
+                    include_str!("../../../workers/python/weights.py"),
+                ),
+            ] {
+                std::fs::write(temp.path().join(name), source)?;
+            }
+            let mut proc = std::process::Command::new(python);
+            proc.arg(temp.path().join("experiment.py"))
+                .arg("--workspace")
+                .arg(ws.root());
+            match command {
+                ExperimentCommand::Train {
+                    training,
+                    validation,
+                    epochs,
+                    seed,
+                } => proc.args([
+                    "train",
+                    &training,
+                    &validation,
+                    "--epochs",
+                    &epochs.to_string(),
+                    "--seed",
+                    &seed.to_string(),
+                ]),
+                ExperimentCommand::Compare { left, right } => proc.args(["compare", &left, &right]),
+                ExperimentCommand::Predict {
+                    experiment,
+                    hash,
+                    at,
+                } => proc.args(["predict", &experiment, &hash, &at.to_string()]),
+            };
+            let output = framekernel_core::process::run(
+                &mut proc,
+                std::time::Duration::from_secs(1800),
+                131072,
+            )?;
+            print_json(serde_json::from_slice::<serde_json::Value>(&output.stdout)?)?;
+        }
         Command::Init => {
             Workspace::init(&cli.workspace)?;
             println!("initialized {}", cli.workspace.canonicalize()?.display());
