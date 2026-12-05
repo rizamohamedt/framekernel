@@ -22,3 +22,6 @@ print(json.dumps(result, indent=2))
 PY
 "$bin" --workspace "$workspace" inference list animals
 python3 examples/mcp-detection.py "$workspace" "$hash" "$python"
+"$bin" --workspace "$workspace" annotation find animals dog --min-score 0.3
+"$bin" --workspace "$workspace" dataset clip animals "$hash" --start 0.25 --end 1.25 --output "$workspace/dog-segment.mp4"
+test -s "$workspace/dog-segment.mp4"

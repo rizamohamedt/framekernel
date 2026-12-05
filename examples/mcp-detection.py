@@ -27,6 +27,9 @@ try:
     listed = request(3, "tools/call", {"name": "list_inference", "arguments": {"name": "animals"}})
     runs = json.loads(listed["content"][0]["text"])
     assert any(item["id"] == run["id"] for item in runs)
+    found = request(4, "tools/call", {"name": "find_annotations", "arguments": {"dataset": "animals", "label": "dog", "min_score": 0.3}})
+    annotations = json.loads(found["content"][0]["text"])
+    assert any(item["inference_run_id"] == run["id"] for item in annotations), annotations
     print("mcp detection demo passed")
 finally:
     process.terminate()
