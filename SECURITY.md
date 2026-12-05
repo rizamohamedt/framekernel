@@ -7,3 +7,5 @@ Framekernel currently runs locally with the permissions of its user. Video input
 Do not use this release as a multi-user service. It has no authentication, worker isolation, or resource quotas. The stdio MCP server inherits the invoking user's filesystem permissions; only connect it to trusted local clients. Dataset import recursively scans local directories and stores content in `.framekernel/objects`; avoid importing sensitive files into a workspace you plan to share.
 
 Remote imports run curl or rclone as the invoking user. An rclone remote uses locally configured account credentials. Dataset snapshots contain copies of the selected videos and annotations. Review their contents before sharing.
+
+Frame recipes require a trusted local Docker daemon. The CLI extracts the frame on the host and mounts a temporary directory containing only the frame and recipe into a resource-limited container. The stdio server does not expose arbitrary recipe execution.

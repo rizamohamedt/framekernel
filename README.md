@@ -101,6 +101,10 @@ framekernel dataset snapshot animals animals.tar --tag reviewed
 
 Extract the tar into an empty directory and open the included HTML page to review its media and annotations offline.
 
+## Custom frame recipes
+
+Run `framekernel recipe DATASET HASH examples/frame-recipe.py --at 0` with a local Docker daemon. A Python 3.12 standard-library script receives a JPEG path in its first argument and writes one JSON value (up to 64 KiB) to stdout. The pinned container gets a read-only directory containing the script and frame, one CPU, 256 MiB of memory and 25 seconds of execution time. Network access is disabled inside the container. Docker needs access to pull the base image on first use.
+
 ## MCP
 
 `framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame and segment artifacts, annotation search, inference run listing, and single-frame object detection. The server also supports tags, time intervals, read-only SQL, batch detection and single-frame masks. Pass `--python PATH` to enable model inference. Frame and segment tools write only into the workspace artifact directory.
@@ -126,7 +130,7 @@ Each video operation passes arguments directly to FFmpeg or ffprobe, without a s
 - Import is sequential and rejects malformed videos individually. FFmpeg and ffprobe calls have a 60 second wall time limit; inference worker calls have a 180 second limit. There is no cancellation or memory quota.
 - Dataset JSON queries are limited to 1,000 records per call. JSONL export streams all records.
 - Stored bytes can be verified with `dataset verify`. Imports use an atomic content addressed write and reject an existing object whose bytes fail its hash check. The runtime does not yet coordinate concurrent dataset writers.
-- Object detection processes one sampled frame per call. Model load happens for each call. The fixed Python worker runs on the host. Batch analysis runs these calls sequentially. Worker restart recovery and isolated execution are pending.
+- Object detection processes one sampled frame per call. Model load happens for each call. The fixed Python worker runs on the host. Batch analysis runs these calls sequentially. Batch restart recovery is pending. Docker isolation applies only to custom frame recipes.
 - MCP is stdio only; no remote server or authentication is provided.
 
 ## Security

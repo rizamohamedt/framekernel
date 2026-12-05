@@ -15,6 +15,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Run a Python recipe in a restricted Docker container on one selected JPEG frame.
+    Recipe {
+        dataset: String,
+        hash: String,
+        script: PathBuf,
+        #[arg(long)]
+        at: f64,
+    },
     /// Train, compare or apply local frame classifiers using the fixed ML worker.
     Experiment {
         #[arg(long)]
@@ -314,6 +322,14 @@ fn print_json(value: impl serde::Serialize) -> Result<()> {
 
 fn execute(cli: Cli) -> Result<()> {
     match cli.command {
+        Command::Recipe {
+            dataset,
+            hash,
+            script,
+            at,
+        } => print_json(
+            Workspace::open(&cli.workspace)?.run_frame_recipe(&dataset, &hash, at, &script)?,
+        )?,
         Command::Curate { command } => print_json(command.run(&Workspace::open(&cli.workspace)?)?)?,
         Command::Sql { query } => {
             print_json(Workspace::open(&cli.workspace)?.query_metadata(&query)?)?
