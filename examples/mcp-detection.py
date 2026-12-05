@@ -1,0 +1,33 @@
+"""Run and retrieve object detection through Framekernel's stdio MCP server."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+workspace, video_hash, python = sys.argv[1:]
+process = subprocess.Popen([str(root / "target/debug/framekernel"), "--workspace", workspace, "mcp", "serve", "--python", python], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+def request(id, method, params):
+    process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": id, "method": method, "params": params}) + "\n")
+    process.stdin.flush()
+    response = json.loads(process.stdout.readline())
+    if "error" in response:
+        raise RuntimeError(response["error"])
+    return response["result"]
+
+try:
+    request(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "framekernel-demo", "version": "0.1"}})
+    process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+    process.stdin.flush()
+    result = request(2, "tools/call", {"name": "run_inference", "arguments": {"dataset": "animals", "hash": video_hash, "timestamp": 0.5, "threshold": 0.3}})
+    assert not result.get("isError"), result
+    run = json.loads(result["content"][0]["text"])
+    assert any(d["label"] == "dog" for d in run["detections"]), run
+    listed = request(3, "tools/call", {"name": "list_inference", "arguments": {"name": "animals"}})
+    runs = json.loads(listed["content"][0]["text"])
+    assert any(item["id"] == run["id"] for item in runs)
+    print("mcp detection demo passed")
+finally:
+    process.terminate()
+    process.wait(timeout=5)
