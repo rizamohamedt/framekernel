@@ -41,6 +41,24 @@ with tempfile.TemporaryDirectory() as tmp:
         clip = request(6, "tools/call", {"name": "clip_video", "arguments": {"dataset": "demo", "hash": video["hash"], "start": 0.25, "end": 1.25}})
         segment = Path(json.loads(clip["content"][0]["text"])["path"])
         assert segment.is_file() and segment.suffix == ".mp4"
+        def call(tool, **args):
+            reply = request(10, "tools/call", {"name": tool, "arguments": args})
+            assert not reply.get("isError"), reply
+            return json.loads(reply["content"][0]["text"])
+        recording = {"dataset":"demo", "hash":video["hash"]}
+        assert call("update_tag", **recording, tag="review") == ["review"]
+        assert call("tagged_videos", dataset="demo", tag="review") == [video["hash"]]
+        section = call("save_section", **recording, label="start", start=0, end=1)
+        call("save_section", **recording, label="finish", start=1, end=1.5, id=section["id"])
+        timeline = call("list_sections", **recording)
+        assert len(timeline) == 1 and timeline[0]["label"] == "finish"
+        clip = call("clip_section", id=section["id"])
+        assert Path(clip["path"]).is_file() and clip["timestamp"] == 1
+        assert call("query_metadata", query="select label,end-start from sections")["rows"] == [["finish",0.5]]
+        assert call("update_tag", **recording, tag="review", remove=True) == []
+        for forbidden in ("delete from sections", "select * from sqlite_schema", "attach ':memory:' as x"):
+            bad = subprocess.run([str(binary), "--workspace", tmp, "sql", forbidden], capture_output=True)
+            assert bad.returncode, forbidden
         print("mcp smoke test passed")
     finally:
         process.terminate()
