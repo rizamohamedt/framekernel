@@ -1,4 +1,4 @@
-use framekernel_core::{video, workspace::Workspace};
+use framekernel_core::workspace::Workspace;
 use rmcp::{
     ErrorData, ServiceExt, handler::server::wrapper::Parameters, schemars, tool, tool_router,
     transport::stdio,
@@ -77,6 +77,15 @@ impl Server {
                 .map_err(failure)?,
         )
     }
+    #[tool(description = "List recent frame artifacts with their paths")]
+    fn list_artifacts(&self) -> std::result::Result<String, ErrorData> {
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .artifacts(100)
+                .map_err(failure)?,
+        )
+    }
     #[tool(description = "List structured object detection runs for a dataset")]
     fn list_inference(
         &self,
@@ -97,20 +106,10 @@ impl Server {
         Parameters(input): Parameters<FrameRequest>,
     ) -> std::result::Result<String, ErrorData> {
         let ws = Workspace::open(&self.root).map_err(failure)?;
-        let video_path = ws
-            .video_path(&input.dataset, &input.hash)
-            .map_err(failure)?;
-        let artifact = tempfile::Builder::new()
-            .suffix(".jpg")
-            .tempfile_in(ws.root().join(".framekernel/artifacts"))
-            .map_err(framekernel_core::Error::from)
-            .map_err(failure)?;
-        video::extract_frame(&video_path, input.timestamp, artifact.path()).map_err(failure)?;
-        let path = artifact.path().to_path_buf();
-        artifact
-            .keep()
-            .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
-        json(serde_json::json!({"output": path}))
+        json(
+            ws.extract_frame_artifact(&input.dataset, &input.hash, input.timestamp)
+                .map_err(failure)?,
+        )
     }
     #[tool(
         description = "Run SSDlite object detection on one frame and persist the structured result; requires --python"

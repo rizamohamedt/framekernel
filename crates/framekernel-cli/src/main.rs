@@ -23,6 +23,10 @@ enum Command {
         #[command(subcommand)]
         command: VideoCommand,
     },
+    Artifact {
+        #[command(subcommand)]
+        command: ArtifactCommand,
+    },
     Infer {
         dataset: String,
         hash: String,
@@ -49,6 +53,17 @@ enum McpCommand {
     Serve {
         #[arg(long)]
         python: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ArtifactCommand {
+    List {
+        #[arg(long, default_value_t = 100)]
+        limit: u32,
+    },
+    Get {
+        id: i64,
     },
 }
 
@@ -204,6 +219,13 @@ fn execute(cli: Cli) -> Result<()> {
                 println!("{}", output.display());
             }
         },
+        Command::Artifact { command } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            match command {
+                ArtifactCommand::List { limit } => print_json(ws.artifacts(limit)?)?,
+                ArtifactCommand::Get { id } => print_json(ws.artifact(id)?)?,
+            }
+        }
         Command::Infer {
             dataset,
             hash,

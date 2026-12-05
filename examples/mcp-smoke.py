@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
         query = request(4, "tools/call", {"name": "query_dataset", "arguments": {"name": "demo"}})
         video = json.loads(query["content"][0]["text"])[0]
         frame = request(5, "tools/call", {"name": "extract_frame", "arguments": {"dataset": "demo", "hash": video["hash"], "timestamp": 0.5}})
-        output = Path(json.loads(frame["content"][0]["text"])["output"])
+        output = Path(json.loads(frame["content"][0]["text"])["path"])
         assert output.is_file() and output.parent.resolve() == (workspace / ".framekernel/artifacts").resolve()
         print("mcp smoke test passed")
     finally:

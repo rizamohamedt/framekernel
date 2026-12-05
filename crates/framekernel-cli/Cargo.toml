@@ -12,4 +12,3 @@ serde = "1.0"
 
 rmcp = { version = "3.12.1", features = ["transport-io"] }
 tokio = { version = "1.54", features = ["macros", "rt-multi-thread"] }
-tempfile = "3.20"
