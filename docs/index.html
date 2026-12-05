@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Framekernel | Local video analysis and object tracking in Rust</title>
+<meta name="description" content="Framekernel is an open-source Rust runtime for video datasets. Extract frames, run object detection, and track objects across video samples using the CLI or MCP.">
+<link rel="canonical" href="https://rizamohamedt.github.io/framekernel/">
+<meta property="og:title" content="Framekernel | Local video analysis and object tracking">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rizamohamedt.github.io/framekernel/">
+<style>
+:root{color-scheme:light dark;font:17px/1.65 system-ui,sans-serif}body{max-width:46rem;margin:auto;padding:3rem 1.4rem}header{border-bottom:1px solid #888;padding-bottom:1.5rem}h1{font-size:clamp(3rem,10vw,5rem);letter-spacing:-.065em;line-height:1;margin:.5em 0 .2em}h2{margin:2em 0 .25em;font-size:1.35rem}p{margin:.4em 0 1em}a{text-underline-offset:.22em}pre{overflow:auto;padding:1rem;border:1px solid #888;font-size:.85em}footer{margin-top:3rem}
+</style>
+</head>
+<body><main>
+<header><h1>Framekernel</h1><p>Local video analysis and object tracking in Rust.</p>
+<a href="https://github.com/rizamohamedt/framekernel#build">Build the CLI</a> · <a href="https://github.com/rizamohamedt/framekernel#mcp">Connect an MCP client</a></header>
+<h2>Work with a video dataset</h2>
+<p>Import a directory of recordings, query codecs and durations, and extract frames or clips by timestamp. Framekernel stores video content by hash and keeps the dataset index in SQLite.</p>
+<h2>Track objects across samples</h2>
+<p>The optional CPU detector finds objects in sampled frames. Batch analysis associates overlapping boxes of the same class across consecutive samples and records track IDs for each video. Query the results through the CLI or the Model Context Protocol (MCP) server.</p>
+<h2>Try the batch example</h2>
+<p>From a cloned checkout with Rust, FFmpeg, Python and uv installed, run the example to build two short videos, analyze four samples, and check the resulting tracks.</p>
+<pre><code>examples/test-batch.sh</code></pre>
+<a href="https://github.com/rizamohamedt/framekernel/blob/main/examples/test-batch.sh">Read the example</a>
+</main><footer><a href="https://github.com/rizamohamedt/framekernel">Framekernel on GitHub</a> · Apache 2.0</footer></body></html>

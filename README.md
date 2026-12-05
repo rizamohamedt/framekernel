@@ -1,6 +1,6 @@
-# framekernel
+# Framekernel
 
-Give your agents eyes.
+[Framekernel project homepage](https://rizamohamedt.github.io/framekernel/) · Local video analysis and object tracking in Rust.
 
 Framekernel is a local Rust runtime for ingesting video datasets, inspecting media, and extracting frames and clips. This repository is an early functional milestone. Local object detection and stdio MCP are available. Durable jobs, training, remote storage, HTTP APIs, and a web dashboard are not implemented yet.
 
