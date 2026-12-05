@@ -33,7 +33,26 @@ try:
     clip = request(5, "tools/call", {"name": "clip_video", "arguments": {"dataset": "animals", "hash": video_hash, "start": 0.25, "end": 1.25}})
     segment = Path(json.loads(clip["content"][0]["text"])["path"])
     assert segment.is_file()
-    print("mcp detection demo passed")
+    import time
+    def tool(index, name, args):
+        reply = request(index, "tools/call", {"name":name,"arguments":args})
+        assert not reply.get("isError"), reply
+        return json.loads(reply["content"][0]["text"])
+    batch = tool(6, "analyze_batch", {"dataset":"animals","interval":1})["id"]
+    deadline = time.monotonic() + 120
+    while True:
+        status = tool(7, "batch_status", {"id":batch})
+        if status["state"] in ("complete","failed"):
+            break
+        assert time.monotonic() < deadline, status
+        time.sleep(0.25)
+    assert status["state"] == "complete" and status["frames"] == 2, status
+    first = tool(8, "batch_results", {"id":batch,"limit":1})[0]
+    second = tool(9, "batch_results", {"id":batch,"after":first["run"]})[0]
+    def dogs(frame):
+        return [o["track_id"] for o in frame["objects"] if o["detection"]["label"]=="dog"]
+    assert dogs(first) and dogs(first)==dogs(second)
+    print("mcp detection and batch workflows passed")
 finally:
     process.terminate()
     process.wait(timeout=5)

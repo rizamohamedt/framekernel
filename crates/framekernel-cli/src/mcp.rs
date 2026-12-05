@@ -49,6 +49,23 @@ struct AnnotationQuery {
     limit: Option<u32>,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct BatchRequest {
+    dataset: String,
+    interval: f64,
+    threshold: Option<f64>,
+}
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct BatchId {
+    id: i64,
+}
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct BatchPage {
+    id: i64,
+    after: Option<i64>,
+    limit: Option<u32>,
+}
+
 fn failure(error: framekernel_core::Error) -> ErrorData {
     ErrorData::invalid_params(error.to_string(), None)
 }
@@ -58,6 +75,57 @@ fn json(value: impl serde::Serialize) -> std::result::Result<String, ErrorData> 
 
 #[tool_router]
 impl Server {
+    #[tool(
+        description = "Start sampled video analysis with per-video object tracking. Poll batch_status with the returned id."
+    )]
+    fn analyze_batch(
+        &self,
+        Parameters(input): Parameters<BatchRequest>,
+    ) -> Result<String, ErrorData> {
+        let python = self
+            .python
+            .clone()
+            .ok_or_else(|| ErrorData::invalid_params("configure --python for detection", None))?;
+        let ws = Workspace::open(&self.root).map_err(failure)?;
+        let id = ws
+            .queue_batch(
+                &input.dataset,
+                input.interval,
+                input.threshold.unwrap_or(0.5),
+            )
+            .map_err(failure)?;
+        tokio::task::spawn_blocking(move || {
+            if let Err(error) = ws.execute_batch(id, &python) {
+                eprintln!("batch {id}: {error}");
+            }
+        });
+        json(serde_json::json!({"id":id}))
+    }
+    #[tool(description = "Read a batch state, error and processed sample count")]
+    fn batch_status(&self, Parameters(input): Parameters<BatchId>) -> Result<String, ErrorData> {
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .batch_status(input.id)
+                .map_err(failure)?,
+        )
+    }
+    #[tool(
+        description = "Read tracked detections by video and sample. Pass the last run as after to continue."
+    )]
+    fn batch_results(&self, Parameters(input): Parameters<BatchPage>) -> Result<String, ErrorData> {
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .batch_results(
+                    input.id,
+                    input.after.unwrap_or(0),
+                    input.limit.unwrap_or(10),
+                )
+                .map_err(failure)?,
+        )
+    }
+
     #[tool(description = "List local video datasets with version and video count")]
     fn list_datasets(&self) -> std::result::Result<String, ErrorData> {
         json(

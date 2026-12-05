@@ -59,6 +59,14 @@ framekernel --workspace my-workspace artifact get 1
 
 Run `examples/detection-demo.sh` to download a [TorchVision dog image](https://github.com/pytorch/vision/blob/main/gallery/assets/dog1.jpg), create a short video, detect the dog through the CLI and MCP, and verify that the result persists. The image and model weights are used only during the demo and are not redistributed in this repository. TorchVision code is [BSD-3-Clause licensed](https://github.com/pytorch/vision/blob/main/LICENSE).
 
+## Batch analysis and tracking
+
+`framekernel batch run animals --interval 1 --python workers/python/.venv/bin/python` samples each video in a snapshot of the dataset at one-second intervals. It writes the batch ID to stderr. Use `framekernel batch status ID` for progress and `framekernel batch results ID --limit 20` for detections. Pass the last result’s run number as `--after` for the next page.
+
+The MCP tool `analyze_batch` returns an ID immediately. Use `batch_status` and `batch_results` while the server runs. Each video starts a new set of track IDs. The tracker matches detections of the same class by box overlap between consecutive samples. A missed detection ends a track. Fast motion, crossings, and long sampling intervals can change an object's ID. Timestamps are requested sample times. Closing the worker can leave a batch marked running.
+
+Run `examples/test-batch.sh` to check two videos with the real detector.
+
 ## MCP
 
 `framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame and segment artifacts, annotation search, inference run listing, and single-frame object detection. Pass `--python PATH` to enable detection. Frame and segment tools write only into the workspace artifact directory.
@@ -84,7 +92,7 @@ Each video operation passes arguments directly to FFmpeg or ffprobe, without a s
 - Import is sequential and rejects malformed videos individually. FFmpeg and ffprobe calls have a 60 second wall time limit; inference worker calls have a 180 second limit. There is no cancellation or memory quota.
 - Dataset JSON queries are limited to 1,000 records per call. JSONL export streams all records.
 - Stored bytes can be verified with `dataset verify`. Imports use an atomic content addressed write and reject an existing object whose bytes fail its hash check. The runtime does not yet coordinate concurrent dataset writers.
-- Inference is single-frame and synchronous. Model load happens for each call. The fixed Python worker runs on the host. Batch inference, durable jobs, and isolated execution are pending.
+- Inference is single-frame and synchronous. Model load happens for each call. The fixed Python worker runs on the host. Batch analysis runs these calls sequentially. Worker restart recovery and isolated execution are pending.
 - MCP is stdio only; no remote server or authentication is provided.
 
 ## Security
