@@ -12,6 +12,7 @@ impl Workspace {
         let root = root.as_ref().canonicalize()?;
         let state = root.join(".framekernel");
         std::fs::create_dir_all(state.join("objects"))?;
+        std::fs::create_dir_all(state.join("artifacts"))?;
         let db = Connection::open(state.join("metadata.db"))?;
         db.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;
             CREATE TABLE IF NOT EXISTS datasets (

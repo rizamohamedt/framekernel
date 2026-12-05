@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand};
 use framekernel_core::{Result, video, workspace::Workspace};
 use std::path::PathBuf;
+mod mcp;
 
 #[derive(Parser)]
 #[command(name = "framekernel", version, about = "Local video dataset runtime")]
@@ -36,7 +37,19 @@ enum Command {
         #[command(subcommand)]
         command: InferenceCommand,
     },
+    Mcp {
+        #[command(subcommand)]
+        command: McpCommand,
+    },
     Doctor,
+}
+
+#[derive(Subcommand)]
+enum McpCommand {
+    Serve {
+        #[arg(long)]
+        python: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -210,6 +223,13 @@ fn execute(cli: Cli) -> Result<()> {
                 InferenceCommand::Get { id } => print_json(ws.inference_run(id)?)?,
             }
         }
+        Command::Mcp { command } => match command {
+            McpCommand::Serve { python } => {
+                let root = cli.workspace.canonicalize()?;
+                let runtime = tokio::runtime::Runtime::new()?;
+                runtime.block_on(mcp::serve(root, python))?;
+            }
+        },
         Command::Doctor => {
             let ffmpeg = std::process::Command::new("ffmpeg")
                 .arg("-version")
