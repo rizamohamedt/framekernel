@@ -1,0 +1,60 @@
+use crate::{Error, Result};
+use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+
+pub struct Workspace {
+    root: PathBuf,
+    pub(crate) db: Connection,
+}
+
+impl Workspace {
+    pub fn init(root: impl AsRef<Path>) -> Result<Self> {
+        let root = root.as_ref().canonicalize()?;
+        let state = root.join(".framekernel");
+        std::fs::create_dir_all(state.join("objects"))?;
+        let db = Connection::open(state.join("metadata.db"))?;
+        db.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;
+            CREATE TABLE IF NOT EXISTS datasets (
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, version INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS videos (
+                hash TEXT PRIMARY KEY, bytes INTEGER NOT NULL, duration REAL NOT NULL,
+                width INTEGER NOT NULL, height INTEGER NOT NULL, codec TEXT NOT NULL,
+                frame_rate REAL NOT NULL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS dataset_videos (
+                dataset_id INTEGER NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+                video_hash TEXT NOT NULL REFERENCES videos(hash), source_name TEXT NOT NULL,
+                PRIMARY KEY(dataset_id, video_hash)
+            );
+            CREATE INDEX IF NOT EXISTS dataset_videos_by_hash ON dataset_videos(video_hash);
+        ")?;
+        Ok(Self { root, db })
+    }
+
+    pub fn open(root: impl AsRef<Path>) -> Result<Self> {
+        let root = root.as_ref().canonicalize()?;
+        if !root.join(".framekernel/metadata.db").is_file() {
+            return Err(Error::Invalid(
+                "workspace not initialized; run framekernel init".into(),
+            ));
+        }
+        Self::init(root)
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn object_path(&self, hash: &str) -> Result<PathBuf> {
+        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error::Invalid("invalid object hash".into()));
+        }
+        Ok(self
+            .root
+            .join(".framekernel/objects")
+            .join(&hash[..2])
+            .join(hash))
+    }
+}
