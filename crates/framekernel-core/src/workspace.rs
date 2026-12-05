@@ -43,6 +43,15 @@ impl Workspace {
                 bytes INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
         ")?;
+        let has_artifact_id = db
+            .prepare("PRAGMA table_info(inference_runs)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<std::result::Result<Vec<_>, _>>()?
+            .iter()
+            .any(|name| name == "artifact_id");
+        if !has_artifact_id {
+            db.execute("ALTER TABLE inference_runs ADD COLUMN artifact_id INTEGER REFERENCES artifacts(id)", [])?;
+        }
         Ok(Self { root, db })
     }
 
