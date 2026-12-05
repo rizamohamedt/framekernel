@@ -27,6 +27,10 @@ enum Command {
         #[command(subcommand)]
         command: ArtifactCommand,
     },
+    Annotation {
+        #[command(subcommand)]
+        command: AnnotationCommand,
+    },
     Infer {
         dataset: String,
         hash: String,
@@ -64,6 +68,18 @@ enum ArtifactCommand {
     },
     Get {
         id: i64,
+    },
+}
+
+#[derive(Subcommand)]
+enum AnnotationCommand {
+    Find {
+        dataset: String,
+        label: String,
+        #[arg(long, default_value_t = 0.5)]
+        min_score: f64,
+        #[arg(long, default_value_t = 100)]
+        limit: u32,
     },
 }
 
@@ -224,6 +240,19 @@ fn execute(cli: Cli) -> Result<()> {
             match command {
                 ArtifactCommand::List { limit } => print_json(ws.artifacts(limit)?)?,
                 ArtifactCommand::Get { id } => print_json(ws.artifact(id)?)?,
+            }
+        }
+        Command::Annotation { command } => {
+            let ws = Workspace::open(&cli.workspace)?;
+            match command {
+                AnnotationCommand::Find {
+                    dataset,
+                    label,
+                    min_score,
+                    limit,
+                } => {
+                    print_json(ws.find_annotations(&dataset, &label, min_score, limit)?)?;
+                }
             }
         }
         Command::Infer {

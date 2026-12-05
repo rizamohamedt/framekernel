@@ -34,6 +34,13 @@ struct InferenceRequest {
     timestamp: f64,
     threshold: Option<f64>,
 }
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct AnnotationQuery {
+    dataset: String,
+    label: String,
+    min_score: Option<f64>,
+    limit: Option<u32>,
+}
 
 fn failure(error: framekernel_core::Error) -> ErrorData {
     ErrorData::invalid_params(error.to_string(), None)
@@ -83,6 +90,23 @@ impl Server {
             Workspace::open(&self.root)
                 .map_err(failure)?
                 .artifacts(100)
+                .map_err(failure)?,
+        )
+    }
+    #[tool(description = "Find structured object detections by label in a dataset")]
+    fn find_annotations(
+        &self,
+        Parameters(input): Parameters<AnnotationQuery>,
+    ) -> std::result::Result<String, ErrorData> {
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .find_annotations(
+                    &input.dataset,
+                    &input.label,
+                    input.min_score.unwrap_or(0.5),
+                    input.limit.unwrap_or(100),
+                )
                 .map_err(failure)?,
         )
     }
