@@ -105,3 +105,35 @@ impl Workspace {
         self.import(dataset, &local)
     }
 }
+
+#[derive(serde::Deserialize, serde::Serialize)]
+pub struct HubDataset {
+    pub id: String,
+    pub downloads: u64,
+    pub tags: Vec<String>,
+}
+
+pub fn search_hub(query: &str, limit: u32) -> Result<Vec<HubDataset>> {
+    if query.trim().is_empty() || query.len() > 256 || !(1..=100).contains(&limit) {
+        return Err(Error::Invalid(
+            "expected a query of 1–256 bytes and a limit of 1–100".into(),
+        ));
+    }
+    let response = process::run(
+        Command::new("curl").args([
+            "--disable",
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--get",
+            "--data-urlencode",
+            &format!("search={query}"),
+            "--data-urlencode",
+            &format!("limit={limit}"),
+            "https://huggingface.co/api/datasets",
+        ]),
+        Duration::from_secs(30),
+        2 * 1024 * 1024,
+    )?;
+    Ok(serde_json::from_slice(&response.stdout)?)
+}

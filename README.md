@@ -90,7 +90,7 @@ framekernel experiment --python workers/python/.venv/bin/python segment RUN anim
 
 ## Sources and exports
 
-Import a public Hugging Face dataset video by repository, full commit hash and file path using `dataset import-hub` (requires curl). For a configured rclone account, use `dataset import-remote DATASET REMOTE PREFIX`. Both commands stage media locally before import.
+Search public dataset repositories using `dataset search-hub QUERY --limit 10`. Import a public Hugging Face dataset video by repository, full commit hash and file path using `dataset import-hub` (requires curl). For a configured rclone account, use `dataset import-remote DATASET REMOTE PREFIX`. Both commands stage media locally before import.
 
 ```sh
 framekernel sql 'select hash, duration from videos order by duration desc limit 10'

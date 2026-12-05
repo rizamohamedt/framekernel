@@ -68,6 +68,12 @@ struct BatchPage {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct HubSearch {
+    query: String,
+    limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct Sql {
     query: String,
 }
@@ -81,6 +87,14 @@ fn json(value: impl serde::Serialize) -> std::result::Result<String, ErrorData> 
 
 #[tool_router]
 impl Server {
+    #[tool(description = "Find public dataset repositories by text on the Hugging Face Hub.")]
+    fn search_hub(&self, Parameters(p): Parameters<HubSearch>) -> Result<String, ErrorData> {
+        json(
+            framekernel_core::sources::search_hub(&p.query, p.limit.unwrap_or(10))
+                .map_err(failure)?,
+        )
+    }
+
     #[tool(
         description = "Segment one video frame into instance masks. Returns a zip artifact containing PNGs and a label manifest."
     )]

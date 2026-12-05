@@ -192,6 +192,12 @@ enum AnnotationCommand {
 
 #[derive(Subcommand)]
 enum DatasetCommand {
+    /// Find public dataset repositories on the Hugging Face Hub.
+    SearchHub {
+        query: String,
+        #[arg(long, default_value_t = 10)]
+        limit: u32,
+    },
     /// Export a portable tar archive with media, records and an offline review page.
     Snapshot {
         name: String,
@@ -443,6 +449,9 @@ fn execute(cli: Cli) -> Result<()> {
         Command::Dataset { command } => {
             let mut ws = Workspace::open(&cli.workspace)?;
             match command {
+                DatasetCommand::SearchHub { query, limit } => {
+                    print_json(framekernel_core::sources::search_hub(&query, limit)?)?
+                }
                 DatasetCommand::Create { name } => {
                     ws.create_dataset(&name)?;
                     println!("created {name}");
