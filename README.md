@@ -2,7 +2,7 @@
 
 Give your agents eyes.
 
-Framekernel is a local Rust runtime for ingesting video datasets, inspecting media, and extracting frames and clips. This repository is an early functional milestone. Model inference, jobs, MCP, training, remote storage, HTTP APIs, and a web dashboard are not implemented yet.
+Framekernel is a local Rust runtime for ingesting video datasets, inspecting media, and extracting frames and clips. This repository is an early functional milestone. Local object detection and stdio MCP are available. Durable jobs, training, remote storage, HTTP APIs, and a web dashboard are not implemented yet.
 
 ## Requirements
 
@@ -42,6 +42,32 @@ framekernel --workspace my-workspace dataset export robotics --output records.js
 
 Run `examples/local-demo.sh` for a reproducible two-second synthetic video workflow. It builds the CLI, creates a temporary workspace, imports the video, queries it, extracts a frame and clip, verifies the stored bytes, and exports metadata.
 
+## Object detection
+
+The optional Python worker runs TorchVision SSDlite320 MobileNetV3 Large with COCO V1 weights. The model detects COCO object classes and returns bounding boxes, class labels, scores, and frame timestamps. Inference runs persist in SQLite. The model file is downloaded on first use, verified against a pinned SHA-256 checksum, and never committed to this repository. This fixed worker executes on CPU; it is not an isolation boundary.
+
+```sh
+uv sync --directory workers/python --locked
+framekernel --workspace my-workspace infer robotics HASH --at 1.5 --threshold 0.3 --python workers/python/.venv/bin/python
+framekernel --workspace my-workspace inference list robotics
+framekernel --workspace my-workspace inference get 1
+```
+
+Run `examples/detection-demo.sh` to download a [TorchVision dog image](https://github.com/pytorch/vision/blob/main/gallery/assets/dog1.jpg), create a short video, detect the dog through the CLI and MCP, and verify that the result persists. The image and model weights are used only during the demo and are not redistributed in this repository. TorchVision code is [BSD-3-Clause licensed](https://github.com/pytorch/vision/blob/main/LICENSE).
+
+## MCP
+
+`framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame extraction, inference run listing, and single-frame object detection. Pass `--python PATH` to enable detection. Frame extraction through MCP writes only into the workspace artifact directory.
+
+After building, register it using absolute paths:
+
+```sh
+codex mcp add framekernel -- /absolute/path/to/framekernel --workspace /absolute/path/to/workspace mcp serve --python /absolute/path/to/workers/python/.venv/bin/python
+claude mcp add -s local framekernel -- /absolute/path/to/framekernel --workspace /absolute/path/to/workspace mcp serve --python /absolute/path/to/workers/python/.venv/bin/python
+```
+
+The workspace must already be initialized. `python3 examples/mcp-smoke.py` exercises stdio negotiation, tool discovery, dataset querying, and frame extraction. `examples/detection-demo.sh` also invokes detection and retrieval through MCP.
+
 ## Architecture
 
 `framekernel-core` owns workspace state, SQLite metadata, content addressed video storage, and FFmpeg subprocess integration. `framekernel` is a thin CLI over the same library. Imports hash files in 1 MiB chunks and copy them into `.framekernel/objects`. The SQLite database tracks datasets, video metadata, membership, and a version counter incremented for each new video. Reimporting the same bytes into a dataset does not create another record.
@@ -54,7 +80,8 @@ Each video operation passes arguments directly to FFmpeg or ffprobe, without a s
 - Import is sequential and rejects malformed videos individually. It does not yet have cancellation, quotas, or a timeout for FFmpeg.
 - Dataset JSON queries are limited to 1,000 records per call. JSONL export streams all records.
 - Stored bytes can be verified with `dataset verify`. The import path does not yet handle concurrent writers for the same content hash.
-- There is no model inference or agent protocol server in this milestone.
+- Inference is single-frame and synchronous. Model load happens for each call. Batch inference and durable jobs are pending.
+- MCP is stdio only; no remote server or authentication is provided.
 
 ## Security
 
@@ -67,6 +94,8 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 examples/local-demo.sh
+python3 examples/mcp-smoke.py
+examples/detection-demo.sh
 ```
 
 Tests generate small videos with FFmpeg. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance.

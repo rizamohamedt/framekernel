@@ -14,3 +14,5 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: python3 examples/mcp-smoke.py
+      - run: python3 -m py_compile workers/python/infer.py
