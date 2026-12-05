@@ -70,7 +70,7 @@ The workspace must already be initialized. `python3 examples/mcp-smoke.py` exerc
 
 ## Architecture
 
-`framekernel-core` owns workspace state, SQLite metadata, content addressed video storage, and FFmpeg subprocess integration. `framekernel` is a thin CLI over the same library. Imports hash files in 1 MiB chunks and copy them into `.framekernel/objects`. The SQLite database tracks datasets, video metadata, membership, and a version counter incremented for each new video. Reimporting the same bytes into a dataset does not create another record.
+`framekernel-core` owns workspace state, SQLite metadata, content addressed video storage, and FFmpeg subprocess integration. `framekernel` is a thin CLI over the same library. Imports hash files in 64 KiB chunks and copy them into `.framekernel/objects`. The SQLite database tracks datasets, video metadata, membership, and a version counter incremented for each new video. Reimporting the same bytes into a dataset does not create another record.
 
 Each video operation passes arguments directly to FFmpeg or ffprobe, without a shell. Frame extraction decodes to a JPEG at the requested timestamp; clipping re-encodes the selected interval. FFmpeg's input format and codec support determine which files can be processed.
 

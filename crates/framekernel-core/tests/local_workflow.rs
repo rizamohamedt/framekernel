@@ -103,9 +103,11 @@ fn directory_import_persists_and_detects_corruption() {
     assert_eq!(report.rejected.len(), 1);
     let hash = ws.videos("collection", 10).unwrap()[0].hash.clone();
     drop(ws);
-    let ws = Workspace::open(dir.path()).unwrap();
+    let mut ws = Workspace::open(dir.path()).unwrap();
     assert_eq!(ws.dataset("collection").unwrap().video_count, 1);
     std::fs::write(ws.object_path(&hash).unwrap(), b"tampered").unwrap();
+    let reimport = ws.import("collection", &videos.join("first.mp4"));
+    assert!(reimport.unwrap().rejected[0].contains("corrupt"));
     let result = ws.verify_dataset("collection").unwrap();
     assert_eq!(result.mismatched, vec![hash]);
 }

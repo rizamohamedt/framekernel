@@ -124,42 +124,42 @@ impl Workspace {
     }
 
     fn import_one(&mut self, name: &str, path: &Path) -> Result<bool> {
-        let metadata = video::inspect(path)?;
         let mut reader = BufReader::new(File::open(path)?);
+        let mut staged = tempfile::NamedTempFile::new_in(self.root().join(".framekernel/objects"))?;
         let mut hasher = Sha256::new();
-        let mut buffer = [0_u8; 1024 * 1024];
+        let mut buffer = [0_u8; 64 * 1024];
+        let mut bytes = 0_i64;
         loop {
             let n = reader.read(&mut buffer)?;
             if n == 0 {
                 break;
             }
             hasher.update(&buffer[..n]);
+            staged.write_all(&buffer[..n])?;
+            bytes += n as i64;
         }
+        staged.flush()?;
+        staged.as_file().sync_all()?;
+        let metadata = video::inspect(staged.path())?;
         let hash = hex::encode(hasher.finalize());
         let dest = self.object_path(&hash)?;
-        if !dest.exists() {
-            std::fs::create_dir_all(
-                dest.parent()
-                    .ok_or_else(|| Error::Invalid("invalid object path".into()))?,
-            )?;
-            let temp = dest.with_extension(format!("tmp-{}", std::process::id()));
-            let result = (|| -> Result<()> {
-                let mut from = File::open(path)?;
-                let mut to = File::create(&temp)?;
-                std::io::copy(&mut from, &mut to)?;
-                to.flush()?;
-                to.sync_all()?;
-                std::fs::rename(&temp, &dest)?;
-                Ok(())
-            })();
-            if result.is_err() {
-                let _ = std::fs::remove_file(&temp);
+        std::fs::create_dir_all(
+            dest.parent()
+                .ok_or_else(|| Error::Invalid("invalid object path".into()))?,
+        )?;
+        if dest.exists() {
+            if hash_file(&dest)? != hash {
+                return Err(Error::Invalid(format!("stored object is corrupt: {hash}")));
             }
-            result?;
+        } else if let Err(error) = staged.persist_noclobber(&dest)
+            && (error.error.kind() != std::io::ErrorKind::AlreadyExists
+                || hash_file(&dest)? != hash)
+        {
+            return Err(Error::Io(error.error));
         }
         let tx = self.db.transaction()?;
         tx.execute("INSERT OR IGNORE INTO videos(hash,bytes,duration,width,height,codec,frame_rate) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-            params![hash, path.metadata()?.len() as i64, metadata.duration, metadata.width, metadata.height, metadata.codec, metadata.frame_rate])?;
+            params![hash, bytes, metadata.duration, metadata.width, metadata.height, metadata.codec, metadata.frame_rate])?;
         let id: i64 = tx.query_row("SELECT id FROM datasets WHERE name=?1", [name], |r| {
             r.get(0)
         })?;
@@ -189,17 +189,7 @@ impl Workspace {
                 report.missing.push(hash);
                 continue;
             }
-            let mut reader = BufReader::new(File::open(path)?);
-            let mut hasher = Sha256::new();
-            let mut buffer = [0_u8; 1024 * 1024];
-            loop {
-                let n = reader.read(&mut buffer)?;
-                if n == 0 {
-                    break;
-                }
-                hasher.update(&buffer[..n]);
-            }
-            if hex::encode(hasher.finalize()) != hash {
+            if hash_file(&path)? != hash {
                 report.mismatched.push(hash);
             }
         }
@@ -261,4 +251,18 @@ fn is_video(path: &Path) -> bool {
     path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
         ["mp4", "mov", "avi", "mkv", "webm"].contains(&s.to_ascii_lowercase().as_str())
     })
+}
+
+fn hash_file(path: &Path) -> Result<String> {
+    let mut reader = BufReader::new(File::open(path)?);
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+    }
+    Ok(hex::encode(hasher.finalize()))
 }
