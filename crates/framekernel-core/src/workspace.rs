@@ -37,6 +37,11 @@ impl Workspace {
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             CREATE INDEX IF NOT EXISTS inference_runs_by_dataset ON inference_runs(dataset_id,id);
+            CREATE TABLE IF NOT EXISTS artifacts (
+                id INTEGER PRIMARY KEY, video_hash TEXT NOT NULL REFERENCES videos(hash),
+                timestamp REAL NOT NULL, kind TEXT NOT NULL, filename TEXT NOT NULL UNIQUE,
+                bytes INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
         ")?;
         Ok(Self { root, db })
     }
