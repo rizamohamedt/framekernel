@@ -2,7 +2,7 @@
 
 [Framekernel project homepage](https://rizamohamedt.github.io/framekernel/) · Local video analysis and object tracking in Rust.
 
-Framekernel is a local Rust runtime for ingesting video datasets, inspecting media, and extracting frames and clips. This repository is an early functional milestone. Local object detection and stdio MCP are available. Durable jobs, training, remote storage, HTTP APIs, and a web dashboard are not implemented yet.
+Framekernel is a local Rust runtime for video datasets. Import recordings, track objects across samples, label time intervals, train a frame classifier, and export clips or a portable dataset. The CLI and stdio MCP server share a SQLite workspace.
 
 ## Requirements
 
@@ -67,9 +67,41 @@ The MCP tool `analyze_batch` returns an ID immediately. Use `batch_status` and `
 
 Run `examples/test-batch.sh` to check two videos with the real detector.
 
+## Masks, labels and experiments
+
+The optional TorchVision Mask R-CNN worker exports binary instance masks as PNGs inside a ZIP archive. To follow one instance, select a point inside it at the starting timestamp. Coordinates run from 0 to 1 relative to the displayed image, with the origin at the top left. The tracker matches same-class masks with at least 20% intersection over union and records the first lost sample. Each request supports up to 64 samples.
+
+```sh
+framekernel masks animals HASH --at 0 --python workers/python/.venv/bin/python
+framekernel track-mask animals HASH --start 0 --end 2 --interval 0.5 --x 0.5 --y 0.5 --python workers/python/.venv/bin/python
+framekernel curate tag animals HASH reviewed
+framekernel curate section animals HASH walking 0 1.5
+framekernel curate timeline animals HASH
+framekernel curate clip SECTION_ID
+```
+
+Label two datasets with the same classes and different videos, then train and evaluate a linear classifier on frozen visual features. Training uses the midpoint of each manually created section. Each run saves its labels, data splits, seed, weights and validation metrics. Apply a saved classifier to generate a timeline or predict a label at a timestamp. The sampling interval determines the resolution of generated boundaries.
+
+```sh
+framekernel experiment --python workers/python/.venv/bin/python train training validation
+framekernel experiment --python workers/python/.venv/bin/python compare FIRST_RUN SECOND_RUN
+framekernel experiment --python workers/python/.venv/bin/python segment RUN animals HASH --interval 0.5
+```
+
+## Sources and exports
+
+Import a public Hugging Face dataset video by repository, full commit hash and file path using `dataset import-hub` (requires curl). For a configured rclone account, use `dataset import-remote DATASET REMOTE PREFIX`. Both commands stage media locally before import.
+
+```sh
+framekernel sql 'select hash, duration from videos order by duration desc limit 10'
+framekernel dataset snapshot animals animals.tar --tag reviewed
+```
+
+Extract the tar into an empty directory and open the included HTML page to review its media and annotations offline.
+
 ## MCP
 
-`framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame and segment artifacts, annotation search, inference run listing, and single-frame object detection. Pass `--python PATH` to enable detection. Frame and segment tools write only into the workspace artifact directory.
+`framekernel --workspace PATH mcp serve` starts a stdio MCP server. It offers working dataset listing, inspection, metadata querying, frame and segment artifacts, annotation search, inference run listing, and single-frame object detection. The server also supports tags, time intervals, read-only SQL, batch detection and single-frame masks. Pass `--python PATH` to enable model inference. Frame and segment tools write only into the workspace artifact directory.
 
 After building, register it using absolute paths:
 
@@ -88,11 +120,11 @@ Each video operation passes arguments directly to FFmpeg or ffprobe, without a s
 
 ## Current limits
 
-- Local files only. S3, Hugging Face, Parquet, SQL query tooling, and multi-camera metadata are pending.
+- Remote imports copy media into local storage. Parquet ingestion and synchronized multi-camera datasets are pending.
 - Import is sequential and rejects malformed videos individually. FFmpeg and ffprobe calls have a 60 second wall time limit; inference worker calls have a 180 second limit. There is no cancellation or memory quota.
 - Dataset JSON queries are limited to 1,000 records per call. JSONL export streams all records.
 - Stored bytes can be verified with `dataset verify`. Imports use an atomic content addressed write and reject an existing object whose bytes fail its hash check. The runtime does not yet coordinate concurrent dataset writers.
-- Inference is single-frame and synchronous. Model load happens for each call. The fixed Python worker runs on the host. Batch analysis runs these calls sequentially. Worker restart recovery and isolated execution are pending.
+- Object detection processes one sampled frame per call. Model load happens for each call. The fixed Python worker runs on the host. Batch analysis runs these calls sequentially. Worker restart recovery and isolated execution are pending.
 - MCP is stdio only; no remote server or authentication is provided.
 
 ## Security
@@ -108,6 +140,8 @@ cargo test --workspace
 examples/local-demo.sh
 python3 examples/mcp-smoke.py
 examples/detection-demo.sh
+examples/test-batch.sh
+python3 examples/train-demo.py
 ```
 
 Tests generate small videos with FFmpeg. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance.
