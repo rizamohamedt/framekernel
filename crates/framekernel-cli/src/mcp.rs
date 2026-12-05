@@ -28,6 +28,13 @@ struct FrameRequest {
     timestamp: f64,
 }
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct ClipRequest {
+    dataset: String,
+    hash: String,
+    start: f64,
+    end: f64,
+}
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct InferenceRequest {
     dataset: String,
     hash: String,
@@ -132,6 +139,18 @@ impl Server {
         let ws = Workspace::open(&self.root).map_err(failure)?;
         json(
             ws.extract_frame_artifact(&input.dataset, &input.hash, input.timestamp)
+                .map_err(failure)?,
+        )
+    }
+    #[tool(description = "Create a video segment artifact from an imported video")]
+    fn clip_video(
+        &self,
+        Parameters(input): Parameters<ClipRequest>,
+    ) -> std::result::Result<String, ErrorData> {
+        json(
+            Workspace::open(&self.root)
+                .map_err(failure)?
+                .clip_artifact(&input.dataset, &input.hash, input.start, input.end)
                 .map_err(failure)?,
         )
     }

@@ -38,6 +38,9 @@ with tempfile.TemporaryDirectory() as tmp:
         frame = request(5, "tools/call", {"name": "extract_frame", "arguments": {"dataset": "demo", "hash": video["hash"], "timestamp": 0.5}})
         output = Path(json.loads(frame["content"][0]["text"])["path"])
         assert output.is_file() and output.parent.resolve() == (workspace / ".framekernel/artifacts").resolve()
+        clip = request(6, "tools/call", {"name": "clip_video", "arguments": {"dataset": "demo", "hash": video["hash"], "start": 0.25, "end": 1.25}})
+        segment = Path(json.loads(clip["content"][0]["text"])["path"])
+        assert segment.is_file() and segment.suffix == ".mp4"
         print("mcp smoke test passed")
     finally:
         process.terminate()

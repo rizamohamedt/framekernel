@@ -30,6 +30,9 @@ try:
     found = request(4, "tools/call", {"name": "find_annotations", "arguments": {"dataset": "animals", "label": "dog", "min_score": 0.3}})
     annotations = json.loads(found["content"][0]["text"])
     assert any(item["inference_run_id"] == run["id"] for item in annotations), annotations
+    clip = request(5, "tools/call", {"name": "clip_video", "arguments": {"dataset": "animals", "hash": video_hash, "start": 0.25, "end": 1.25}})
+    segment = Path(json.loads(clip["content"][0]["text"])["path"])
+    assert segment.is_file()
     print("mcp detection demo passed")
 finally:
     process.terminate()
