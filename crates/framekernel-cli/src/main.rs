@@ -121,6 +121,21 @@ enum AnnotationCommand {
 
 #[derive(Subcommand)]
 enum DatasetCommand {
+    /// Copy supported media from an operator-configured rclone remote (1 GiB transfer limit).
+    ImportRemote {
+        name: String,
+        remote: String,
+        #[arg(default_value = "")]
+        prefix: String,
+    },
+    /// Download a video from a public Hugging Face dataset at an immutable revision.
+    ImportHub {
+        name: String,
+        repo: String,
+        revision: String,
+        path: String,
+    },
+
     Create {
         name: String,
     },
@@ -219,6 +234,17 @@ fn execute(cli: Cli) -> Result<()> {
                     ws.create_dataset(&name)?;
                     println!("created {name}");
                 }
+                DatasetCommand::ImportRemote {
+                    name,
+                    remote,
+                    prefix,
+                } => print_json(ws.import_remote(&name, &remote, &prefix)?)?,
+                DatasetCommand::ImportHub {
+                    name,
+                    repo,
+                    revision,
+                    path,
+                } => print_json(ws.import_hub_video(&name, &repo, &revision, &path)?)?,
                 DatasetCommand::List => print_json(ws.list_datasets()?)?,
                 DatasetCommand::Inspect { name } => print_json(ws.dataset(&name)?)?,
                 DatasetCommand::Import { name, source } => print_json(ws.import(&name, &source)?)?,
