@@ -1,6 +1,7 @@
 use crate::{Error, Result, workspace::Workspace};
 use rusqlite::params;
 use serde::Serialize;
+use std::{fs::File, io::Write, path::Path};
 
 #[derive(Debug, Serialize)]
 pub struct Annotation {
@@ -14,6 +15,31 @@ pub struct Annotation {
 }
 
 impl Workspace {
+    pub fn export_annotations_jsonl(&self, dataset: &str, output: &Path) -> Result<usize> {
+        let _ = self.dataset(dataset)?;
+        let mut file = File::create(output)?;
+        let mut stmt = self.db.prepare("SELECT a.id,a.inference_run_id,r.video_hash,r.timestamp,a.label,a.score,a.x1,a.y1,a.x2,a.y2 FROM annotations a JOIN inference_runs r ON r.id=a.inference_run_id JOIN datasets d ON d.id=r.dataset_id WHERE d.name=?1 ORDER BY a.id")?;
+        let rows = stmt.query_map([dataset], |r| {
+            Ok(Annotation {
+                id: r.get(0)?,
+                inference_run_id: r.get(1)?,
+                video_hash: r.get(2)?,
+                timestamp: r.get(3)?,
+                label: r.get(4)?,
+                score: r.get(5)?,
+                r#box: [r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?],
+            })
+        })?;
+        let mut count = 0;
+        for annotation in rows {
+            serde_json::to_writer(&mut file, &annotation?)?;
+            file.write_all(b"\n")?;
+            count += 1;
+        }
+        file.flush()?;
+        Ok(count)
+    }
+
     pub fn find_annotations(
         &self,
         dataset: &str,

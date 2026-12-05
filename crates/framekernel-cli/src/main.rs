@@ -81,6 +81,11 @@ enum AnnotationCommand {
         #[arg(long, default_value_t = 100)]
         limit: u32,
     },
+    Export {
+        dataset: String,
+        #[arg(long)]
+        output: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -252,6 +257,10 @@ fn execute(cli: Cli) -> Result<()> {
                     limit,
                 } => {
                     print_json(ws.find_annotations(&dataset, &label, min_score, limit)?)?;
+                }
+                AnnotationCommand::Export { dataset, output } => {
+                    let count = ws.export_annotations_jsonl(&dataset, &output)?;
+                    println!("exported {count} annotations to {}", output.display());
                 }
             }
         }
